@@ -10,6 +10,7 @@
     "test": "node --test --test-isolation=none tests/attachment-validation.test.mjs"
   },
   "dependencies": {
+    "@vercel/oidc": "^6.0.8",
     "mammoth": "^1.13.1",
     "next": "16.5.3",
     "pdf-parse": "^2.4.5",

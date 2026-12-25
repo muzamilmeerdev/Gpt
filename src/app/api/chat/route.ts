@@ -228,16 +228,17 @@ export async function POST(request: NextRequest) {
       maxTokens: 2048,
     };
     if (!settings.apiKey) {
-      const hosted = hostedChat();
+      const hosted = settings.provider === "openai" ? await hostedChat() : null;
       const envKeys: Record<string, string | undefined> = {
         openai: process.env.OPENAI_BASE_URL ? undefined : process.env.OPENAI_API_KEY,
         anthropic: process.env.ANTHROPIC_BASE_URL ? undefined : process.env.ANTHROPIC_API_KEY,
         google: process.env.GOOGLE_API_KEY,
         groq: process.env.GROQ_API_KEY,
       };
-      if (hosted && settings.provider === "openai" && settings.model === hosted.model) {
+      if (hosted && settings.model === hosted.model) {
         settings.apiKey = hosted.apiKey;
         settings.gatewayUrl = hosted.endpoint;
+        settings.model = hosted.gatewayModel;
         settings.maxTokens = Math.min(settings.maxTokens, 2048);
       } else {
         settings.apiKey = envKeys[settings.provider] || "";

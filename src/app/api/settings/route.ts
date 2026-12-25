@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
     const rows = await dbRequest<StoredSettings[]>(auth.accessToken, "user_settings", "GET", `select=provider,model,endpoint,encrypted_api_key,temperature,max_tokens&user_id=eq.${auth.user.id}&limit=1`);
     const settings = rows[0];
     return NextResponse.json({
-      hostedModel: hostedChat()?.model ?? null,
+      hostedModel: (await hostedChat())?.model ?? null,
       settings: settings
         ? { provider: settings.provider, model: settings.model, endpoint: settings.endpoint, hasApiKey: Boolean(settings.encrypted_api_key), temperature: settings.temperature, maxTokens: settings.max_tokens }
         : null,
