@@ -26,8 +26,7 @@ export default function Home() {
           <h1 id="site-name"><span className="app-mark" aria-hidden="true" />{appName}</h1>
           <p className="intro-question">What are you<br />curious about?</p>
           <footer>
-            <span>Built by <Link href={profilePath}>{author.name} <span aria-hidden="true">↗</span></Link><span className="intro-place"> · Bandipora, Kashmir</span></span>
-            <a href="https://www.pinterest.com/pin/1114359501579708411/" target="_blank" rel="noopener noreferrer" aria-label="Original video on Pinterest">Video <span aria-hidden="true">↗</span></a>
+            Built by <Link href={profilePath}>{author.name} <span aria-hidden="true">↗</span></Link><span className="intro-place"> · Bandipora, Kashmir</span>
           </footer>
         </section>
       </ChatClient>

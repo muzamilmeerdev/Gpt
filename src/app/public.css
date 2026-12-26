@@ -33,6 +33,7 @@
 }
 .intro-screen {
   z-index: -1;
+  pointer-events: none;
   container-type: size;
 }
 .intro-screen::before {
@@ -57,19 +58,7 @@
   content: "";
   background: linear-gradient(#03121cef, transparent 23%, transparent 73%, #03121cf7);
 }
-.intro-playback {
-  position: absolute;
-  top: var(--inset);
-  right: var(--inset);
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  background: #06182099;
-  border: 1px solid #d0ffff61;
-}
-.intro-playback:hover { background: #154856; }
+.intro-screen video::-webkit-media-controls { display: none; }
 .login-intro :focus-visible { outline: 2px solid #88f6ff; outline-offset: 4px; }
 .intro-question { display: none; }
 .login-intro h1, .maker-brand {
@@ -92,16 +81,10 @@
   max-width: 45ch;
 }
 .login-intro footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 18px;
-  width: 100%;
   text-shadow: 0 1px 3px #041621;
   font-size: 14px;
   line-height: 1.65;
 }
-.login-intro footer > a { white-space: nowrap; color: #c6e5e8; font-size: 12px; }
 .login-intro a, .maker a:not(.maker-brand) { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 .login-intro a:hover, .maker a:hover { text-decoration-thickness: 2px; }
 .openchat-home .auth-card {
@@ -175,8 +158,7 @@
       linear-gradient(transparent 68%, #03121cf7);
   }
   .intro-question { display: block; font-size: clamp(23px, 6.6vw, 36px); line-height: 1.08; }
-  .login-intro footer { font-size: 12px; gap: 6px; }
-  .intro-playback { width: 38px; height: 38px; }
+  .login-intro footer { font-size: 12px; }
   .openchat-home .auth-card { padding: 20px 12px; }
   .openchat-home h2 { font-size: 26px; }
   .openchat-home .auth-card > p { margin-bottom: 18px; }
