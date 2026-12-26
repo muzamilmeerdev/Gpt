@@ -16,6 +16,7 @@ export default function Help() {
       </details>
       <details>
         <summary>How do I sign in or reset my password?</summary>
+        <p>If Continue with Google is available, select it and choose your Google account. Use the same verified email as your existing New GPT account to access your saved chats.</p>
         <p>Use your existing email and password, including if you joined when the app was called OpenChat. To create an account, select Create an account and follow the confirmation email. If you forgot your password, select Forgot password? on the login screen. Check your spam folder if the email hasn’t arrived.</p>
       </details>
       <details>

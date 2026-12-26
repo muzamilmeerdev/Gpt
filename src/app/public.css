@@ -79,6 +79,23 @@
 .openchat-home .auth-card input:focus { border-color: #316965; box-shadow: 0 0 0 3px #498b861a; }
 .openchat-home .auth-card input::placeholder { color: #687876; }
 .openchat-home .auth-card form { gap: 18px; }
+.google-sign-in {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid #747775;
+  border-radius: 9px;
+  background: #fff;
+  color: #1f1f1f;
+  font: 500 14px/20px Roboto, system-ui, sans-serif;
+}
+.google-sign-in:hover { background: #f3f6fa; }
+.google-sign-in:focus-visible { outline: 3px solid #316965; outline-offset: 3px; }
+.auth-divider { display: flex; align-items: center; gap: 14px; margin: 14px 0; color: var(--tone); font-size: 13px; }
+.auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: #c6d6d1; }
 .openchat-home .auth-card .auth-submit, .maker-links a:first-child {
   background: var(--ink);
   color: var(--paper);

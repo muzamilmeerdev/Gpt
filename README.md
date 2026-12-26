@@ -4,7 +4,7 @@ New GPT is a self-hostable, ChatGPT-style application built on Next.js. It uses 
 
 ## Features
 
-- Supabase email/password signup, login, logout, and password reset
+- Supabase email/password signup, login, logout, password reset and optional Google sign-in
 - Persistent, user-owned conversations with search, rename, archive, and delete
 - Temporary chats that are kept only in the current browser session
 - Token-by-token streaming, stop generation, and regenerate
@@ -53,6 +53,13 @@ Use the generated value for `ENCRYPTION_KEY`. Keep `.env.local` private and do n
 In the Supabase dashboard, open **SQL Editor** and run each file in `supabase/migrations` once in filename order. The initial migration creates the user-scoped tables, row-level security policies, and private `chat-files` storage bucket. The second migration checks chat ownership for messages and usage records.
 
 In **Authentication → URL Configuration**, set your local Site URL to `http://localhost:3000` and add it to the Redirect URLs. Enable email/password sign-in and configure email delivery for signup confirmation and password resets. For local testing, you can disable email confirmation in **Authentication → Providers → Email**.
+
+### Optional Google sign-in
+
+1. Set `siteUrl` in `src/lib/site.ts` to your production origin. In Supabase **Authentication → URL Configuration**, use that origin as the production Site URL. Allow the exact app redirect `https://YOUR_DOMAIN/api/auth/google/callback`. Add `http://localhost:3000/api/auth/google/callback` for local development if needed.
+2. In the [Google Auth Platform](https://console.cloud.google.com/auth/clients), set up your app and create a **Web application** client with your production origin. Use the callback from Supabase **Authentication → Providers → Google** as the authorized redirect URI, typically `https://YOUR_PROJECT.supabase.co/auth/v1/callback`. Request only basic sign-in scopes (openid, email and profile).
+3. Store the Google client ID and secret in the Supabase Google provider settings. Keep nonce checks enabled and require an email. Enable the provider after configuring the redirects. Use Google's production audience for public access. See the [Supabase Google setup guide](https://supabase.com/docs/guides/auth/social-login/auth-google).
+4. Open a private window and choose **Continue with Google**. Verify the account and check that the expected chats load. The button is hidden on preview domains and while the provider is unavailable. The app exchanges the authorization code on the server using PKCE, then checks the verified Google identity against the Supabase account email before setting session cookies.
 
 ### Start the app
 

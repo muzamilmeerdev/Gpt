@@ -1,7 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 
 export type SessionUser = { id: string; email: string; name: string };
-export type AuthUser = { id: string; email?: string; user_metadata?: { name?: string } };
+export type AuthUser = {
+  id: string;
+  email?: string;
+  email_confirmed_at?: string;
+  identities?: {
+    provider: string;
+    identity_data?: { email?: string; email_verified?: boolean };
+  }[];
+  user_metadata?: { name?: string };
+};
 export type AuthSession = {
   access_token?: string;
   refresh_token?: string;
