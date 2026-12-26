@@ -211,6 +211,7 @@ export async function POST(request: NextRequest) {
       attachments?: Attachment[];
       history?: StoredMessage[];
       regenerate?: boolean;
+      useSharedGroq?: boolean;
     };
     const temporary = body.temporary === true;
     if (body.message !== undefined && (typeof body.message !== "string" || body.message.length > 100_000)) return NextResponse.json({ error: "Message must be text up to 100,000 characters." }, { status: 400 });
@@ -230,7 +231,12 @@ export async function POST(request: NextRequest) {
       temperature: savedSettings?.temperature ?? 0.7,
       maxTokens: savedSettings?.maxTokens ?? 2048,
     };
-    const sharedGroq = !settings.apiKey && settings.provider === "groq" && settings.model === GROQ_MODEL && Boolean(groqKey);
+    const canShareGroq = settings.provider === "groq" && settings.model === GROQ_MODEL && Boolean(groqKey);
+    if (body.useSharedGroq === true) {
+      if (!canShareGroq) return NextResponse.json({ error: "Shared Groq is unavailable for this model. Refresh your settings." }, { status: 400 });
+      settings.apiKey = "";
+    }
+    const sharedGroq = !settings.apiKey && canShareGroq;
     if (!settings.apiKey) {
       const hosted = settings.provider === "openai" ? await hostedChat() : null;
       const envKeys: Record<string, string | undefined> = {
@@ -301,6 +307,9 @@ export async function POST(request: NextRequest) {
     const upstream = await providerResponse(settings, history, auth.accessToken, request.signal);
     if (!upstream.ok) {
       if (settings.gatewayUrl || sharedGroq) {
+        if (sharedGroq && upstream.status === 401) {
+          return NextResponse.json({ error: "Groq rejected the site's shared key. Please contact the site owner." }, { status: 502 });
+        }
         if (sharedGroq && upstream.status === 413) {
           return NextResponse.json({ error: "This request exceeds the shared model’s input limit. Try a shorter document or start a new chat." }, { status: 413 });
         }
@@ -308,6 +317,9 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({
           error: limited ? "Shared AI usage limit reached. Try again later." : "Shared AI is unavailable. Try again later.",
         }, { status: limited ? 429 : 502 });
+      }
+      if (canShareGroq && upstream.status === 401) {
+        return NextResponse.json({ error: "Groq rejected your personal key. Open Settings and select Use shared Groq on this device, or replace your key." }, { status: 400 });
       }
       const detail = await upstream.text();
       return NextResponse.json({ error: `Provider request failed (${upstream.status}): ${detail.slice(0, 800)}` }, { status: upstream.status });

@@ -123,6 +123,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
   const [provider, setProvider] = useState<Provider>("openai");
   const [apiKey, setApiKey] = useState("");
   const [hasApiKey, setHasApiKey] = useState(false);
+  const [preferSharedGroq, setPreferSharedGroq] = useState(false);
   const [hostedModel, setHostedModel] = useState<string | null>(null);
   const [hostedProvider, setHostedProvider] = useState<Provider | null>(null);
   const [model, setModel] = useState("gpt-4o-mini");
@@ -145,6 +146,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
 
   const userId = user?.id;
   const includedModel = hostedProvider === provider && hostedModel === model;
+  const canChooseSharedGroq = includedModel && provider === "groq" && hasApiKey;
   const active = conversations.find((item) => item.id === activeId);
   const messages = active?.messages ?? noMessages;
 
@@ -401,6 +403,11 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
     setSettingsError("");
   };
 
+  const openSettings = () => {
+    setPreferSharedGroq(localStorage.getItem(`shared-groq-${userId}`) === "true");
+    setSettingsOpen(true);
+  };
+
   const saveSettings = async () => {
     setSettingsLoading(true);
     setSettingsError("");
@@ -419,6 +426,9 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not save settings.");
+      const useShared = canChooseSharedGroq && preferSharedGroq && !apiKey.trim() && data.hasApiKey;
+      if (useShared) localStorage.setItem(`shared-groq-${userId}`, "true");
+      else localStorage.removeItem(`shared-groq-${userId}`);
       setHasApiKey(data.hasApiKey);
       setApiKey("");
       setSettingsOpen(false);
@@ -540,6 +550,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
         signal: controller.signal,
         body: JSON.stringify({
           chatId: isTemporary ? undefined : chatId,
+          useSharedGroq: canChooseSharedGroq && localStorage.getItem(`shared-groq-${userId}`) === "true",
           temporary: isTemporary,
           message: regenerate ? undefined : content,
           attachments: messageAttachments,
@@ -741,7 +752,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
       {sidebarOpen && <button className="sidebar-shade" aria-label="Dismiss sidebar" onClick={() => setSidebarOpen(false)} />}
       <aside inert={!sidebarOpen} className={`sidebar ${sidebarOpen ? "sidebar-open" : "sidebar-collapsed"}`}>
         <div className="sidebar-head">
-          <button className="sidebar-brand" aria-label="New GPT settings" onClick={() => setSettingsOpen(true)}>
+          <button className="sidebar-brand" aria-label="New GPT settings" onClick={openSettings}>
             <span className="app-mark" aria-hidden="true" />{appName}
           </button>
           <button className="icon-button" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar">
@@ -787,7 +798,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
 
         <div className="sidebar-foot">
           <Credit />
-          <button onClick={() => setSettingsOpen(true)}>
+          <button onClick={openSettings}>
             <span className="avatar">{user.name.slice(0, 1).toUpperCase()}</span>
             <span>{user.name}</span>
             <Icon name="more" size={18} />
@@ -802,7 +813,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
               <Icon name="menu" />
             </button>
           )}
-          <button className="model-picker" onClick={() => setSettingsOpen(true)}>
+          <button className="model-picker" onClick={openSettings}>
             {appName} <span>{model}</span><Icon name="chevron" size={14} />
           </button>
           {messages.length > 0 && <button className="share-button" aria-live="polite" onClick={async () => {
@@ -988,6 +999,12 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
                 <p className="key-status">AI is included for this model. Leave the key blank to use the site’s shared allowance.</p>
               )}
               {hasApiKey && <p className="key-status">API key is encrypted and stored on the server. It is never returned to your browser.</p>}
+              {canChooseSharedGroq && !apiKey.trim() && (
+                <label className="shared-key-choice">
+                  <input type="checkbox" checked={preferSharedGroq} onChange={event => setPreferSharedGroq(event.target.checked)} />
+                  Use shared Groq on this device
+                </label>
+              )}
               <label className="settings-field">
                 Temperature: {temperature.toFixed(1)}
                 <input type="range" min="0" max="2" step="0.1" value={temperature} onChange={(event) => setTemperature(Number(event.target.value))} />
