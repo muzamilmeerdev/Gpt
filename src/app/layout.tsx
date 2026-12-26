@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
+import { siteUrl } from "@/lib/site";
 import "./globals.css";
+import "./public.css";
 
 export const metadata: Metadata = {
-  title: "OpenChat",
-  description: "A modern AI chat experience",
+  metadataBase: new URL(siteUrl),
+  title: { default: "OpenChat", template: "%s | OpenChat" },
+  applicationName: "OpenChat",
+  authors: [{ name: "Muzamil Ahmad Mir", url: "/muzamil-ahmad-mir" }],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

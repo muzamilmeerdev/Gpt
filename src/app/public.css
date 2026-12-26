@@ -1,0 +1,136 @@
+.openchat-home, .maker {
+  --ink: #103d42;
+  --tone: #355e60;
+  --paper: #fafbf8;
+  background: var(--paper);
+  color: var(--ink);
+}
+.auth-page.openchat-home {
+  grid-template-columns: minmax(0, 1.12fr) minmax(390px, 1fr);
+  align-items: stretch;
+  padding: clamp(12px, 2vw, 32px);
+  gap: 18px;
+}
+.lake-intro {
+  width: 100%;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  isolation: isolate;
+  background: #e0efe8;
+  border-radius: 24px;
+  overflow: hidden;
+}
+.lake-intro::before, .maker-art {
+  background: #e0efe8 url("/lake.svg") center bottom / cover no-repeat;
+}
+.lake-intro::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 61%;
+  z-index: -1;
+  mask-image: linear-gradient(transparent, black 18%);
+}
+.lake-copy { padding: clamp(28px, 4vw, 72px); margin-bottom: max(190px, 30vh); }
+.lake-copy h1, .maker-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -.04em;
+}
+.lake-logo {
+  display: inline-block;
+  width: 33px;
+  height: 33px;
+  background: var(--ink);
+  border-radius: 50% 50% 50% 12%;
+  position: relative;
+}
+.lake-logo::after {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border: 3px solid #e0efe8;
+  border-radius: 50%;
+}
+.lake-title, .maker h1, .maker h2 {
+  font: 400 clamp(46px, 5.1vw, 82px)/.99 Georgia, "Times New Roman", serif;
+  letter-spacing: -.057em;
+}
+.lake-title { margin: clamp(34px, 6vh, 84px) 0 20px; }
+.lake-summary, .maker-bio p:last-child, .maker-project > div:last-child > p {
+  font-size: clamp(16px, 1.2vw, 19px);
+  line-height: 1.62;
+  color: var(--tone);
+  max-width: 45ch;
+}
+.lake-credit {
+  background: linear-gradient(transparent, #0d343fdd);
+  color: #fff;
+  padding: 62px clamp(28px, 4vw, 72px) 32px;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.lake-credit a, .maker a:not(.maker-brand) { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.lake-credit a:hover, .maker a:hover { text-decoration-thickness: 2px; }
+.openchat-home .auth-card {
+  align-self: center;
+  color: var(--ink);
+  text-align: left;
+  box-shadow: none;
+  border: 0;
+  background: transparent;
+  padding: 26px;
+  width: min(100%, 428px);
+}
+.openchat-home h2 { font-size: 32px; font-weight: 600; letter-spacing: -.045em; }
+.openchat-home .auth-card > p { margin: 4px 0 30px; color: var(--tone); font-size: 15px; }
+.openchat-home .auth-card input { background: #fff; color: #103d42; border-color: #c6d6d1; height: 48px; }
+.openchat-home .auth-card input:focus { border-color: #316965; box-shadow: 0 0 0 3px #498b861a; }
+.openchat-home .auth-card input::placeholder { color: #687876; }
+.openchat-home .auth-card form { gap: 18px; }
+.openchat-home .auth-card .auth-submit, .maker-links a:first-child {
+  background: var(--ink);
+  color: var(--paper);
+  height: 48px;
+  margin-top: 4px;
+}
+.openchat-home .auth-submit:hover { opacity: .92; }
+.openchat-home .auth-switch { color: var(--tone); padding: 8px 0; font-weight: 600; }
+.openchat-home .auth-switch + .auth-switch { float: right; }
+.openchat-home .auth-switch:hover { text-decoration: underline; }
+.maker { min-height: 100dvh; padding: 0 max(6vw, (100vw - 1160px)/2) 60px; }
+.maker-nav, .maker-links { display: flex; align-items: center; justify-content: space-between; }
+.maker-nav { padding: 28px 0; border-bottom: 1px solid #b9d3ca; }
+.maker-hero, .maker-project { display: grid; gap: 6vw; grid-template-columns: 1fr 1.1fr; padding-block: clamp(40px, 6vw, 82px); }
+.maker-hero { align-items: center; }
+.maker h1 { margin: 22px 0 26px; font-size: clamp(54px, 6.5vw, 96px); }
+.maker-art { aspect-ratio: 1.2; border-radius: 55% 55% 16px 16px / 64% 64% 16px 16px; }
+.maker-label { text-transform: uppercase; font-size: 12px; letter-spacing: .17em; font-weight: 700; color: var(--tone); }
+.maker-project { border-top: 1px solid #b9d3ca; }
+.maker h2 { margin-top: 14px; font-size: clamp(42px, 4vw, 60px); }
+.maker-project > div:last-child > p { margin-bottom: 18px; max-width: 60ch; }
+.maker-links { flex-wrap: wrap; justify-content: flex-start; gap: 22px; margin-top: 30px; font-size: 15px; }
+.maker .maker-links a:first-child { border-radius: 10px; display: inline-flex; align-items: center; gap: 16px; padding-inline: 20px; text-decoration: none; }
+@media (max-width: 800px) {
+  .auth-page.openchat-home, .maker-hero, .maker-project { grid-template-columns: minmax(0, 1fr); }
+  .auth-page.openchat-home { align-content: start; gap: 0; }
+  .lake-intro { max-width: 560px; border-radius: 18px; }
+  .lake-copy { padding: 22px 24px; margin-bottom: 0; }
+  .lake-copy h1 { font-size: 18px; }
+  .lake-logo { width: 28px; height: 28px; }
+  .lake-title { margin: 16px 0 9px; font-size: 36px; }
+  .lake-summary { font-size: 14px; line-height: 1.45; max-width: 35ch; }
+  .lake-credit { font-size: 12px; padding: 46px 24px 14px; }
+  .lake-intro::before { height: 45%; background-position: center 67%; mask-image: linear-gradient(transparent, black 48%); }
+  .openchat-home .auth-card { padding: 20px 12px; }
+  .openchat-home h2 { font-size: 26px; }
+  .openchat-home .auth-card > p { margin-bottom: 18px; }
+  .openchat-home .auth-card form { gap: 12px; }
+  .openchat-home .auth-card input { font-size: 16px; }
+  .maker-art { aspect-ratio: 1.7; border-radius: 20px; }
+}
