@@ -87,7 +87,7 @@ export function AppTools({ children }: { children: React.ReactNode }) {
           </>
         ) : (
           <>
-            <h2 id="tool-title">{panel === "copied" ? "App link copied" : "Share New GPT"}</h2>
+            <h2 id="tool-title">{panel === "copied" ? "App link copied" : `Share ${appName}`}</h2>
             <p>This link opens the app. Your conversations stay private.</p>
             <input readOnly aria-label="Public link" onFocus={(event) => event.currentTarget.select()} value={siteUrl + "/"} />
           </>

@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { author, github, publicMetadata } from "@/lib/site";
+import { appName, author, github, publicMetadata } from "@/lib/site";
 import { Guide } from "../guide";
 
-export const metadata = publicMetadata("/help", "Help and installation | New GPT",
-  "Contact Muzamil Ahmad Mir for help with New GPT or learn how to install the app, sign in, upload notes and manage conversations.");
+export const metadata = publicMetadata("/help", `Help and installation | ${appName}`,
+  `Contact Muzamil Ahmad Mir for help with ${appName} or learn how to install the app, sign in, upload notes and manage conversations.`);
 
 const supportEmail = "muzamilmeerdev@gmail.com";
 const supportPhone = "+91 91035 94759";
@@ -31,15 +31,15 @@ export default function Help() {
         <p>For your privacy, leave out passwords, sign-in codes, API keys and private chats.</p>
       </section>
       <h2>Getting started</h2>
-      <p>New GPT is an independent AI chat app for studying, writing and programming. You need an internet connection to sign in and chat.</p>
+      <p>{appName} is an independent AI chat app for studying, writing and programming. You need an internet connection to sign in and chat.</p>
       <details open>
-        <summary>How do I install New GPT?</summary>
+        <summary>How do I install {appName}?</summary>
         <p>Choose <strong>Install</strong> at the bottom of this page. If your browser doesn’t offer an install prompt, open the site in Safari on iPhone and choose Share → Add to Home Screen. On Android, look in the Chrome menu for Add to Home screen.</p>
       </details>
       <details>
         <summary>How do I sign in or reset my password?</summary>
-        <p>If Continue with Google is available, select it and choose your Google account. Use the same verified email as your existing New GPT account to access your saved chats.</p>
-        <p>Use your existing email and password, including if you joined when the app was called OpenChat. To create an account, select Create an account and follow the confirmation email. If you forgot your password, select Forgot password? on the login screen. Check your spam folder if the email hasn’t arrived.</p>
+        <p>If Continue with Google is available, select it and choose your Google account. Use the same verified email as your existing {appName} account to access your saved chats.</p>
+        <p>Use your existing email and password, even if you joined under an earlier app name. To create an account, select Create an account and follow the confirmation email. If you forgot your password, select Forgot password? on the login screen. Check your spam folder if the email hasn’t arrived.</p>
       </details>
       <details>
         <summary>Do I need my own API key?</summary>

@@ -4,8 +4,8 @@ import ChatClient from "./chat-client";
 import { IntroVideo } from "./intro-video";
 import { JsonLd } from "./json-ld";
 
-const description = "New GPT is an independent AI chat app built by Muzamil Ahmad Mir from Bandipora, Kashmir. Ask questions about your notes, work on code and revisit saved chats.";
-export const metadata = publicMetadata("/", "New GPT – AI Chat Built by Muzamil Ahmad Mir", description);
+const description = `${appName} is an independent AI chat app built by Muzamil Ahmad Mir from Bandipora, Kashmir. Ask questions about your notes, work on code and revisit saved chats.`;
+export const metadata = publicMetadata("/", `${appName} – AI Chat Built by Muzamil Ahmad Mir`, description);
 
 export default function Home() {
   return (

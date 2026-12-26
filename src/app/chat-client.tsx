@@ -785,7 +785,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
         {children}
         <section className="auth-card" aria-labelledby="auth-heading" aria-busy={authLoading}>
           <h2 id="auth-heading">{authMode === "login" ? "Welcome back" : authMode === "signup" ? "Create your account" : "Reset your password"}</h2>
-          <p>{authMode === "login" ? "Log in to continue to New GPT" : authMode === "signup" ? "Your chats sync securely to your account" : "We’ll email you a secure reset link"}</p>
+          <p>{authMode === "login" ? `Log in to continue to ${appName}` : authMode === "signup" ? "Your chats sync securely to your account" : "We’ll email you a secure reset link"}</p>
           {googleEnabled && authMode !== "forgot" && (
             <>
               <form method="post" action="/api/auth/google">
@@ -839,7 +839,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
       {sidebarOpen && <button className="sidebar-shade" aria-label="Dismiss sidebar" onClick={() => setSidebarOpen(false)} />}
       <aside inert={!sidebarOpen} className={`sidebar ${sidebarOpen ? "sidebar-open" : "sidebar-collapsed"}`}>
         <div className="sidebar-head">
-          <button className="sidebar-brand" aria-label="New GPT settings" onClick={openSettings}>
+          <button className="sidebar-brand" aria-label={`${appName} settings`} onClick={openSettings}>
             <span className="app-mark" aria-hidden="true" />{appName}
           </button>
           <button className="icon-button" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar" title="Close sidebar">
@@ -910,7 +910,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
           </button>
           <div className="top-actions">
           {messages.length > 0 && <button className="icon-button" aria-label="Copy chat" title="Copy chat" onClick={async () => {
-            const text = messages.map((message) => `${message.role === "user" ? "You" : "New GPT"}: ${message.content}`).join("\n\n");
+            const text = messages.map((message) => `${message.role === "user" ? "You" : appName}: ${message.content}`).join("\n\n");
             try { await navigator.clipboard.writeText(text); setCopyNotice("Copied"); }
             catch { setCopyNotice("Copy failed"); }
           }}><Icon name="copy" size={18} /></button>}
@@ -1018,7 +1018,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
             )}
             <textarea
               ref={inputRef}
-              aria-label="Message New GPT"
+              aria-label={`Message ${appName}`}
               value={input}
               onChange={(event) => setInput(event.target.value)}
               onKeyDown={(event) => {
@@ -1064,11 +1064,11 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
           ))}
         </div>}
         </div>
-        <p className="disclaimer">{active?.temporary ? "Temporary chats aren’t saved. Usage may still be recorded." : "New GPT can make mistakes. Check important info."}</p>
+        <p className="disclaimer">{active?.temporary ? "Temporary chats aren’t saved. Usage may still be recorded." : `${appName} can make mistakes. Check important info.`}</p>
       </section>
       {settingsOpen && (
         <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setSettingsOpen(false)}>
-          <section className="settings-modal" role="dialog" aria-modal="true" aria-label="New GPT settings">
+          <section className="settings-modal" role="dialog" aria-modal="true" aria-label={`${appName} settings`}>
             <div className="settings-head">
               <div>
                 <h2>Settings</h2>

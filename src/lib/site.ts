@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const siteUrl = "https://muzamil-chat.vercel.app";
-export const appName = "New GPT";
+export const appName = "Zilmivo AI";
 export const profilePath = "/muzamil-ahmad-mir";
 export const profileUrl = siteUrl + profilePath;
 export const github = "https://github.com/muzamilmeerdev";
@@ -15,7 +15,7 @@ export const author = {
 
 export function publicMetadata(path: "/" | typeof profilePath | "/help" | "/privacy", title: string, description: string): Metadata {
   const url = siteUrl + path;
-  const images = [{ url: siteUrl + "/new-gpt.png?v=2", width: 1200, height: 630, alt: "New GPT built by Muzamil Ahmad Mir" }];
+  const images = [{ url: siteUrl + "/zilmivo-ai.png", width: 1200, height: 630, alt: `${appName} built by ${author.name}` }];
   return {
     title: { absolute: title },
     description,

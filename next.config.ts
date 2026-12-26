@@ -6,6 +6,9 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/upload": ["./node_modules/@napi-rs/canvas/**/*", "./node_modules/@napi-rs/canvas-*/**/*.node"],
   },
+  async redirects() {
+    return [{ source: "/new-gpt.png", destination: "/zilmivo-ai.png", permanent: true }];
+  },
   async headers() {
     return ["/api/:path*", "/reset-password"].map((source) => ({
       source,

@@ -1,16 +1,16 @@
 import Link from "next/link";
-import { publicMetadata } from "@/lib/site";
+import { appName, publicMetadata } from "@/lib/site";
 import { Guide } from "../guide";
 
-export const metadata = publicMetadata("/privacy", "Privacy and data controls | New GPT",
-  "See how New GPT handles accounts, AI requests, uploaded files, temporary chats, cookies and personal API keys.");
+export const metadata = publicMetadata("/privacy", `Privacy and data controls | ${appName}`,
+  `See how ${appName} handles accounts, AI requests, uploaded files, temporary chats, cookies and personal API keys.`);
 
 export default function Privacy() {
   return (
     <Guide title="Privacy & data">
-      <p>New GPT runs on Vercel and uses Supabase for sign-in, saved conversations and file storage. The public website includes a creator profile. Your chat history requires a signed-in account.</p>
+      <p>{appName} runs on Vercel and uses Supabase for sign-in, saved conversations and file storage. The public website includes a creator profile. Your chat history requires a signed-in account.</p>
       <h2>Account and browser storage</h2>
-      <p>If you choose Google sign-in, Google shares your account identifier, email address and basic profile with Supabase to sign you in. New GPT checks that your Google email is verified. Your Google password stays with Google.</p>
+      <p>If you choose Google sign-in, Google shares your account identifier, email address and basic profile with Supabase to sign you in. {appName} checks that your Google email is verified. Your Google password stays with Google.</p>
       <p>Supabase handles your email, display name and password sign-in. The app uses session cookies to keep you signed in and stores your theme preference in this browser. Log out in Settings when you finish on a shared device.</p>
       <h2>Messages and attachments</h2>
       <p>Regular conversations, extracted document text and attachment details are saved to your account. Uploaded files for regular chats use private storage. Files are processed when you attach them. Avoid sending confidential documents, passwords or other sensitive information.</p>
