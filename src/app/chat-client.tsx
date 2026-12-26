@@ -544,8 +544,9 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
         }),
       });
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || "The AI provider request failed.");
+        const errorData = await response.json().catch(() => null);
+        if (response.status === 413) throw new Error("This message is too large. Try a smaller attachment or start a new conversation.");
+        throw new Error(errorData?.error || "The AI provider request failed.");
       }
       await consumeResponse(response, (answer) => {
         setConversations((items) => items.map((item) =>
@@ -634,8 +635,9 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
         form.append("file", file);
         form.append("temporary", String(Boolean(active?.temporary)));
         const response = await fetch("/api/upload", { method: "POST", body: form });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || `Could not upload ${file.name}.`);
+        const data = await response.json().catch(() => null);
+        if (response.status === 413) throw new Error(data?.error || "Upload too large for this server. Try a file under 4 MB.");
+        if (!response.ok || !data?.attachment) throw new Error(data?.error || `Could not upload ${file.name}. Please try again.`);
         setAttachments((items) => [...items, data.attachment]);
       }
     } catch (error) {

@@ -1,10 +1,27 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import mammoth from "mammoth";
-import { PDFParse } from "pdf-parse";
 import { jsonError, requireUser, supabaseConfig } from "@/lib/supabase";
 
 const MAX_BYTES = 10 * 1024 * 1024;
+
+async function documentText(ext: string, buffer: Buffer) {
+  if (ext === ".txt") return new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+  if (ext === ".docx") {
+    const { default: mammoth } = await import("mammoth");
+    return (await mammoth.extractRawText({ buffer })).value;
+  }
+  // Load PDF.js only after authentication and signature checks. Use its bundled
+  // worker so that extraction never depends on the host's working directory.
+  const { PDFParse } = await import("pdf-parse");
+  const { getData } = await import("pdf-parse/worker");
+  PDFParse.setWorker(getData());
+  const parser = new PDFParse({ data: new Uint8Array(buffer) });
+  try {
+    return (await parser.getText()).text;
+  } finally {
+    await parser.destroy();
+  }
+}
 
 function hasExpectedSignature(ext: string, b: Buffer) {
   if (ext === ".pdf") return b.subarray(0, 5).toString() === "%PDF-";
@@ -45,17 +62,16 @@ export async function POST(request: NextRequest) {
     }
 
     let text = "";
-    if (ext === ".txt") {
-      text = new TextDecoder("utf-8", { fatal: true }).decode(buffer);
-    } else if (ext === ".pdf") {
-      const parser = new PDFParse({ data: buffer });
-      try { text = (await parser.getText()).text; } finally { await parser.destroy(); }
-    } else if (ext === ".docx") {
-      text = (await mammoth.extractRawText({ buffer })).value;
-    }
-    text = text.trim().slice(0, 100_000);
-    if ([".pdf", ".docx", ".txt"].includes(ext) && !text) {
-      return NextResponse.json({ error: "No readable text was found in this document." }, { status: 422 });
+    if ([".pdf", ".docx", ".txt"].includes(ext)) {
+      try {
+        text = (await documentText(ext, buffer)).trim().slice(0, 100_000);
+      } catch (error) {
+        console.error("Document extraction failed", ext, error instanceof Error ? error.name : "unknown");
+        return NextResponse.json({ error: "Could not read this document. Try an unlocked file or a plain text copy." }, { status: 422 });
+      }
+      if (!text) {
+        return NextResponse.json({ error: "No readable text was found in this document." }, { status: 422 });
+      }
     }
 
     const name = file.name.replace(/[^\w.-]/g, "_").slice(-100) || `upload${ext}`;

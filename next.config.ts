@@ -1,6 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // PDF.js loads native canvas bindings at runtime, outside the bundler's import graph.
+  serverExternalPackages: ["pdf-parse"],
+  outputFileTracingIncludes: {
+    "/api/upload": ["./node_modules/@napi-rs/canvas/**/*", "./node_modules/@napi-rs/canvas-*/**/*.node"],
+  },
   async headers() {
     return ["/api/:path*", "/reset-password"].map((source) => ({
       source,
