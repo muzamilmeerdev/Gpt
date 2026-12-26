@@ -7,6 +7,7 @@ import rehypeHighlight from "rehype-highlight";
 import "highlight.js/styles/github.css";
 import { AppLinks, Credit } from "./app-tools";
 import { appName } from "@/lib/site";
+import { GROQ_MODEL } from "@/lib/ai-models";
 
 type Attachment = { name: string; type: string; path: string; text?: string; data?: string; size?: number };
 type Message = {
@@ -123,6 +124,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
   const [apiKey, setApiKey] = useState("");
   const [hasApiKey, setHasApiKey] = useState(false);
   const [hostedModel, setHostedModel] = useState<string | null>(null);
+  const [hostedProvider, setHostedProvider] = useState<Provider | null>(null);
   const [model, setModel] = useState("gpt-4o-mini");
   const [endpoint, setEndpoint] = useState("");
   const [temperature, setTemperature] = useState(0.7);
@@ -142,6 +144,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const userId = user?.id;
+  const includedModel = hostedProvider === provider && hostedModel === model;
   const active = conversations.find((item) => item.id === activeId);
   const messages = active?.messages ?? noMessages;
 
@@ -214,6 +217,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
       if (chats[0]) void loadChat(chats[0].id);
       const saved = settingsData.settings;
       setHostedModel(settingsData.hostedModel ?? null);
+      setHostedProvider(settingsData.hostedProvider ?? null);
       if (saved) {
         setProvider(saved.provider);
         setModel(saved.model);
@@ -435,7 +439,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
       openai: "gpt-4o-mini",
       anthropic: "claude-sonnet-4-20250514",
       google: "gemini-2.5-flash",
-      groq: "llama-3.3-70b-versatile",
+      groq: GROQ_MODEL,
       custom: "your-model-id",
     }[nextProvider]);
   };
@@ -545,7 +549,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
       });
       if (!response.ok) {
         const errorData = await response.json().catch(() => null);
-        if (response.status === 413) throw new Error("This message is too large. Try a smaller attachment or start a new conversation.");
+        if (response.status === 413) throw new Error(errorData?.error || "This message is too large. Try a smaller attachment or start a new conversation.");
         throw new Error(errorData?.error || "The AI provider request failed.");
       }
       await consumeResponse(response, (answer) => {
@@ -627,6 +631,10 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
 
   const uploadFiles = async (files: FileList | null) => {
     if (!files?.length) return;
+    if (provider === "groq" && model === GROQ_MODEL && Array.from(files).some(file => file.type.startsWith("image/"))) {
+      setSettingsError("GPT-OSS reads text, PDF and DOCX files. For images, select a vision model in Settings.");
+      return;
+    }
     if (files.length + attachments.length > 8) { setSettingsError("Attach up to 8 files per message."); return; }
     setUploading(true);
     try {
@@ -973,10 +981,10 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
                 <input value={model} onChange={(event) => setModel(event.target.value)} placeholder="Model ID" />
               </label>
               <label className="settings-field">
-                {hasApiKey ? "Replace API key" : provider === "openai" && hostedModel === model ? "Personal API key (optional)" : "API key"}
+                {hasApiKey ? "Replace API key" : includedModel ? "Personal API key (optional)" : "API key"}
                 <input type="password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder={hasApiKey ? "Saved securely; leave blank to keep current key" : "Enter provider API key"} autoComplete="new-password" />
               </label>
-              {!hasApiKey && !apiKey.trim() && provider === "openai" && hostedModel === model && (
+              {!hasApiKey && !apiKey.trim() && includedModel && (
                 <p className="key-status">AI is included for this model. Leave the key blank to use the site’s shared allowance.</p>
               )}
               {hasApiKey && <p className="key-status">API key is encrypted and stored on the server. It is never returned to your browser.</p>}

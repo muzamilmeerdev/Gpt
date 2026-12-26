@@ -13,7 +13,7 @@ export default function Privacy() {
       <p>Supabase handles your email, display name and password sign-in. The app uses session cookies to keep you signed in and stores your theme preference in this browser. Log out in Settings when you finish on a shared device.</p>
       <h2>Messages and attachments</h2>
       <p>Regular conversations, extracted document text and attachment details are saved to your account. Uploaded files for regular chats use private storage. Files are processed when you attach them. Avoid sending confidential documents, passwords or other sensitive information.</p>
-      <p>To generate replies, the app sends your prompt, relevant conversation history and supported attachment content to your selected AI provider. Shared requests can pass through Vercel AI Gateway. Your provider’s data handling also applies.</p>
+      <p>To generate replies, the app sends your prompt, relevant conversation history and supported attachment content to your selected AI provider. The shared GPT-OSS model runs on Groq. Other shared requests can pass through Vercel AI Gateway. Your provider’s data handling also applies.</p>
       <h2>Temporary chats and usage</h2>
       <p>Temporary conversations stay in the current page session. The server still processes messages and uploads, and the AI provider receives requests. Usage records can include the model, provider, time and token counts. The app does not save temporary chat messages to your account history.</p>
       <h2>Your controls</h2>

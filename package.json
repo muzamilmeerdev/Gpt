@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test --test-isolation=none tests/attachment-validation.test.mjs"
+    "test": "node --test --test-isolation=none tests/attachment-validation.test.mjs tests/ai-models.test.mjs"
   },
   "dependencies": {
     "@vercel/oidc": "^6.0.8",

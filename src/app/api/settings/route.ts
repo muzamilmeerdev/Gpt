@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { dbRequest, jsonError, requireUser } from "@/lib/supabase";
 import { encryptSecret } from "@/lib/secrets";
 import { hostedChat } from "@/lib/hosted-ai";
+import { GROQ_MODEL, selectModel } from "@/lib/ai-models";
 
 type StoredSettings = {
   provider: string;
@@ -17,12 +18,21 @@ export async function GET(request: NextRequest) {
     const auth = await requireUser(request);
     if (!auth) return NextResponse.json({ error: "Please log in." }, { status: 401 });
     const rows = await dbRequest<StoredSettings[]>(auth.accessToken, "user_settings", "GET", `select=provider,model,endpoint,encrypted_api_key,temperature,max_tokens&user_id=eq.${auth.user.id}&limit=1`);
-    const settings = rows[0];
+    const settings = rows[0] ?? null;
+    const sharedGroq = Boolean(process.env.GROQ_API_KEY?.trim());
+    const hasApiKey = Boolean(settings?.encrypted_api_key);
+    const selection = selectModel(settings, hasApiKey, sharedGroq, process.env.OPENAI_MODEL || undefined);
+    const hostedModel = sharedGroq ? GROQ_MODEL : (await hostedChat())?.model ?? null;
     return NextResponse.json({
-      hostedModel: (await hostedChat())?.model ?? null,
-      settings: settings
-        ? { provider: settings.provider, model: settings.model, endpoint: settings.endpoint, hasApiKey: Boolean(settings.encrypted_api_key), temperature: settings.temperature, maxTokens: settings.max_tokens }
-        : null,
+      hostedProvider: sharedGroq ? "groq" : hostedModel ? "openai" : null,
+      hostedModel,
+      settings: {
+        ...selection,
+        endpoint: settings?.endpoint ?? null,
+        hasApiKey,
+        temperature: settings?.temperature ?? 0.7,
+        maxTokens: settings?.max_tokens ?? 2048,
+      },
     });
   } catch (error) {
     return jsonError(error);

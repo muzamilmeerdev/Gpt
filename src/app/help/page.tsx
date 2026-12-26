@@ -19,6 +19,10 @@ export default function Help() {
         <p>Use your existing email and password, including if you joined when the app was called OpenChat. To create an account, select Create an account and follow the confirmation email. If you forgot your password, select Forgot password? on the login screen. Check your spam folder if the email hasn’t arrived.</p>
       </details>
       <details>
+        <summary>Do I need my own API key?</summary>
+        <p>When the site provides shared access, you can sign in and start chatting. Select Groq in Settings and leave the optional key blank to use the shared GPT-OSS model. It reads text and documents. For images, choose a model that supports vision.</p>
+      </details>
+      <details>
         <summary>Why didn’t the AI reply?</summary>
         <p>Check your connection first. Select the model name to open Settings and check the provider and model. Shared access has a usage limit. If you use a personal key, check its permissions and available credit with your provider. Keep keys out of chat messages.</p>
       </details>

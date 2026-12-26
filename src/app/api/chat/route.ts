@@ -4,6 +4,7 @@ import { dbRequest, jsonError, requireUser, supabaseConfig } from "@/lib/supabas
 import { getDecryptedSettings } from "@/lib/user-settings";
 import { validAttachments } from "@/lib/attachment-validation";
 import { hostedChat } from "@/lib/hosted-ai";
+import { GROQ_MODEL, selectModel } from "@/lib/ai-models";
 
 export const maxDuration = 300;
 
@@ -86,7 +87,9 @@ async function openAIRequest(settings: ChatSettings, messages: StoredMessage[], 
       stream: true,
       ...(settings.provider === "openai" ? { stream_options: { include_usage: true } } : {}),
       temperature: settings.temperature,
-      max_tokens: settings.maxTokens,
+      ...(settings.provider === "groq"
+        ? { max_completion_tokens: settings.maxTokens }
+        : { max_tokens: settings.maxTokens }),
     }),
     signal: AbortSignal.any([requestSignal, AbortSignal.timeout(290_000)]),
     redirect: "error",
@@ -219,21 +222,22 @@ export async function POST(request: NextRequest) {
     if (!temporary && !chatId) return NextResponse.json({ error: "A conversation is required." }, { status: 400 });
 
     const savedSettings = await getDecryptedSettings(auth.accessToken, auth.user.id) as ChatSettings | null;
-    const settings: ChatSettings = savedSettings || {
-      provider: "openai",
-      model: process.env.OPENAI_MODEL || "gpt-4o-mini",
-      endpoint: null,
-      apiKey: "",
-      temperature: 0.7,
-      maxTokens: 2048,
+    const groqKey = process.env.GROQ_API_KEY?.trim();
+    const settings: ChatSettings = {
+      ...selectModel(savedSettings, Boolean(savedSettings?.apiKey), Boolean(groqKey), process.env.OPENAI_MODEL || undefined),
+      endpoint: savedSettings?.endpoint ?? null,
+      apiKey: savedSettings?.apiKey ?? "",
+      temperature: savedSettings?.temperature ?? 0.7,
+      maxTokens: savedSettings?.maxTokens ?? 2048,
     };
+    const sharedGroq = !settings.apiKey && settings.provider === "groq" && settings.model === GROQ_MODEL && Boolean(groqKey);
     if (!settings.apiKey) {
       const hosted = settings.provider === "openai" ? await hostedChat() : null;
       const envKeys: Record<string, string | undefined> = {
         openai: process.env.OPENAI_BASE_URL ? undefined : process.env.OPENAI_API_KEY,
         anthropic: process.env.ANTHROPIC_BASE_URL ? undefined : process.env.ANTHROPIC_API_KEY,
         google: process.env.GOOGLE_API_KEY,
-        groq: process.env.GROQ_API_KEY,
+        groq: sharedGroq ? groqKey : undefined,
       };
       if (hosted && settings.model === hosted.model) {
         settings.apiKey = hosted.apiKey;
@@ -242,10 +246,14 @@ export async function POST(request: NextRequest) {
         settings.maxTokens = Math.min(settings.maxTokens, 2048);
       } else {
         settings.apiKey = envKeys[settings.provider] || "";
+        if (sharedGroq) settings.maxTokens = Math.min(settings.maxTokens, 2048);
       }
     }
     if (!settings.apiKey) {
       return NextResponse.json({ error: "Add your provider API key in Settings before sending a message." }, { status: 400 });
+    }
+    if (sharedGroq && body.attachments?.some(file => file.type.startsWith("image/"))) {
+      return NextResponse.json({ error: "This shared model reads text and documents. For images, select a vision model in Settings." }, { status: 400 });
     }
     let history: StoredMessage[];
     let regenerateMessageId: string | undefined;
@@ -287,9 +295,15 @@ export async function POST(request: NextRequest) {
     if (!history.length || history.at(-1)?.role !== "user") return NextResponse.json({ error: "A user message is required." }, { status: 400 });
 
     while (history.length > 1 && history[0].role !== "user") history.shift();
+    if (sharedGroq && history.some(message => message.attachments?.some(file => file.type.startsWith("image/")))) {
+      return NextResponse.json({ error: "This chat contains images. Start a new chat or select a vision model." }, { status: 400 });
+    }
     const upstream = await providerResponse(settings, history, auth.accessToken, request.signal);
     if (!upstream.ok) {
-      if (settings.gatewayUrl) {
+      if (settings.gatewayUrl || sharedGroq) {
+        if (sharedGroq && upstream.status === 413) {
+          return NextResponse.json({ error: "This request exceeds the shared model’s input limit. Try a shorter document or start a new chat." }, { status: 413 });
+        }
         const limited = upstream.status === 429 || upstream.status === 402;
         return NextResponse.json({
           error: limited ? "Shared AI usage limit reached. Try again later." : "Shared AI is unavailable. Try again later.",
@@ -314,7 +328,7 @@ export async function POST(request: NextRequest) {
                 answer += token;
                 controller.enqueue(encoder.encode(`${JSON.stringify({ type: "token", text: token })}\n`));
               }
-              const eventUsage = record.usage as { prompt_tokens?: number; completion_tokens?: number } | undefined;
+              const eventUsage = (record.usage ?? (record.x_groq as { usage?: unknown } | undefined)?.usage) as { prompt_tokens?: number; completion_tokens?: number } | undefined;
               if (eventUsage) usage = {
                 prompt_tokens: eventUsage.prompt_tokens || usage.prompt_tokens,
                 completion_tokens: eventUsage.completion_tokens || usage.completion_tokens,
