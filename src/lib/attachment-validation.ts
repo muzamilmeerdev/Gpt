@@ -1,5 +1,18 @@
 type Attachment = { name: string; type: string; path: string; text?: string; data?: string };
 
+export function documentContext(message: { content: string; attachments?: Attachment[] }) {
+  const documents = (message.attachments ?? [])
+    .filter(file => file.text?.trim())
+    .map(file => JSON.stringify({ filename: file.name, text: file.text }));
+  if (!documents.length) return message.content;
+  return [
+    "The files have already been read. Use the following extracted text as source material.",
+    ...documents,
+    "Question about the source material:",
+    message.content,
+  ].join("\n\n");
+}
+
 export function validAttachments(files: unknown, userId: string, temporary: boolean): files is Attachment[] {
       if (!Array.isArray(files) || files.length > 8) return false;
       return files.every((file) => file && typeof file.name === "string" && file.name.length <= 512 &&
