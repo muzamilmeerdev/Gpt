@@ -1,4 +1,5 @@
 .openchat-home, .maker {
+  flex: none;
   --ink: #103d42;
   --tone: #355e60;
   --paper: #fafbf8;
@@ -14,9 +15,8 @@
 .lake-intro {
   width: 100%;
   position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+  display: grid;
+  grid-template-rows: auto minmax(158px, 1fr) auto;
   isolation: isolate;
   background: #e0efe8;
   border-radius: 24px;
@@ -27,13 +27,13 @@
 }
 .lake-intro::before {
   content: "";
-  position: absolute;
-  inset: auto 0 0;
-  height: 61%;
+  grid-area: 2 / 1 / 4;
+  margin-top: -24px;
   z-index: -1;
-  mask-image: linear-gradient(transparent, black 18%);
+  background-position: center 63%;
+  mask-image: linear-gradient(transparent, black 29%);
 }
-.lake-copy { padding: clamp(28px, 4vw, 72px); margin-bottom: max(190px, 30vh); }
+.lake-copy { grid-area: 1 / 1; padding: clamp(28px, 4vw, 72px); padding-bottom: 0; }
 .lake-copy h1, .maker-brand {
   display: inline-flex;
   align-items: center;
@@ -61,7 +61,7 @@
   font: 400 clamp(46px, 5.1vw, 82px)/.99 Georgia, "Times New Roman", serif;
   letter-spacing: -.057em;
 }
-.lake-title { margin: clamp(34px, 6vh, 84px) 0 20px; }
+.lake-title { margin: clamp(30px, 5vh, 76px) 0 16px; }
 .lake-summary, .maker-bio p:last-child, .maker-project > div:last-child > p {
   font-size: clamp(16px, 1.2vw, 19px);
   line-height: 1.62;
@@ -69,9 +69,10 @@
   max-width: 45ch;
 }
 .lake-credit {
+  grid-area: 3 / 1;
   background: linear-gradient(transparent, #0d343fdd);
   color: #fff;
-  padding: 62px clamp(28px, 4vw, 72px) 32px;
+  padding: 48px clamp(28px, 4vw, 72px) 28px;
   font-size: 14px;
   line-height: 1.65;
 }
@@ -119,14 +120,14 @@
 @media (max-width: 800px) {
   .auth-page.openchat-home, .maker-hero, .maker-project { grid-template-columns: minmax(0, 1fr); }
   .auth-page.openchat-home { align-content: start; gap: 0; }
-  .lake-intro { max-width: 560px; border-radius: 18px; }
-  .lake-copy { padding: 22px 24px; margin-bottom: 0; }
+  .lake-intro { max-width: 560px; border-radius: 18px; grid-template-rows: auto 88px auto; }
+  .lake-copy { padding: 22px 24px 0; }
   .lake-copy h1 { font-size: 18px; }
   .lake-logo { width: 28px; height: 28px; }
   .lake-title { margin: 16px 0 9px; font-size: 36px; }
   .lake-summary { font-size: 14px; line-height: 1.45; max-width: 35ch; }
-  .lake-credit { font-size: 12px; padding: 46px 24px 14px; }
-  .lake-intro::before { height: 45%; background-position: center 67%; mask-image: linear-gradient(transparent, black 48%); }
+  .lake-credit { font-size: 12px; padding: 32px 24px 14px; }
+  .lake-intro::before { margin-top: -8px; background-position: center 67%; }
   .openchat-home .auth-card { padding: 20px 12px; }
   .openchat-home h2 { font-size: 26px; }
   .openchat-home .auth-card > p { margin-bottom: 18px; }
