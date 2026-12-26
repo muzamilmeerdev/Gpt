@@ -15,9 +15,9 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: "#fafbf8",
     categories: ["productivity", "education"],
     icons: [
-      { src: "/icon-192.png", type: "image/png", sizes: "192x192" },
-      { src: "/icon-512.png", type: "image/png", sizes: "512x512" },
-      { src: "/icon-maskable.png", type: "image/png", sizes: "512x512", purpose: "maskable" },
+      { src: "/icon-192.png?v=2", type: "image/png", sizes: "192x192" },
+      { src: "/icon-512.png?v=2", type: "image/png", sizes: "512x512" },
+      { src: "/icon-maskable.png?v=2", type: "image/png", sizes: "512x512", purpose: "maskable" },
     ],
     shortcuts: [
       { name: "Help and installation", url: "/help" },

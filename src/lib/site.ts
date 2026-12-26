@@ -15,7 +15,7 @@ export const author = {
 
 export function publicMetadata(path: "/" | typeof profilePath | "/help" | "/privacy", title: string, description: string): Metadata {
   const url = siteUrl + path;
-  const images = [{ url: siteUrl + "/new-gpt.png", width: 1200, height: 630, alt: "New GPT built by Muzamil Ahmad Mir" }];
+  const images = [{ url: siteUrl + "/new-gpt.png?v=2", width: 1200, height: 630, alt: "New GPT built by Muzamil Ahmad Mir" }];
   return {
     title: { absolute: title },
     description,

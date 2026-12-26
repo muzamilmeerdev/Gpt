@@ -3,7 +3,8 @@
   flex: none;
   width: 36px;
   aspect-ratio: 1;
-  background: url("/icon.svg") center / contain no-repeat;
+  background: url("/icon.png") center / contain no-repeat;
+  border-radius: 50%;
 }
 .login-intro h1, .maker-brand { font-size: 23px; letter-spacing: -.055em; }
 .creator-credit { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
@@ -104,7 +105,7 @@
 .about-app .app-links { max-width: 365px; }
 .chat-shell .mic-button:not(:disabled) { background: #103d42; color: white; }
 .dark .chat-shell .mic-button:not(:disabled) { background: #dff3e9; color: #103d42; }
-.dark .chat-shell .app-mark { outline: 1px solid #437569; border-radius: 25%; }
+.dark .chat-shell .app-mark { outline: 1px solid #ffffff26; }
 .chat-shell .composer-wrap { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
 @media (max-width: 900px) {
   .sidebar-shade { display: block; position: absolute; inset: 0; background: #081c2452; z-index: 19; }
