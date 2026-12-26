@@ -56,6 +56,32 @@
 .guide details p { font-size: 16px; margin-bottom: 4px; }
 .guide summary { cursor: pointer; font-weight: 600; }
 .guide summary::marker { color: #578583; }
+.help-contact {
+  margin: 24px 0;
+  padding: clamp(16px, 3vw, 24px);
+  background: #e0efe8;
+  border-radius: 18px;
+}
+.guide .help-contact h2 { margin: 0 0 16px; font-size: 21px; }
+.help-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.guide .help-actions a {
+  display: flex;
+  align-items: center;
+  flex: 1 1 294px;
+  min-width: 0;
+  gap: 14px;
+  padding: 14px 16px;
+  background: var(--paper);
+  border: 1px solid #b9d3ca;
+  border-radius: 12px;
+  text-decoration: none;
+}
+.help-actions svg { flex: none; }
+.help-actions span { color: var(--tone); font-size: 13px; }
+.help-actions strong { display: block; margin-top: 2px; color: var(--ink); font-size: 16px; overflow-wrap: anywhere; }
+.help-actions a:hover, .help-actions a:focus-visible { background: #fff; border-color: var(--tone); }
+.help-actions a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.guide .help-contact p { font-size: 14px; line-height: 1.5; margin: 14px 0 0; }
 .reset-brand, .sidebar-brand { display: flex; align-items: center; gap: 9px; font-size: 18px; font-weight: 700; letter-spacing: -.04em; }
 .reset-brand { justify-content: center; margin-bottom: 22px; }
 .reset-page .auth-submit { display: block; width: 100%; }
@@ -95,6 +121,8 @@
   .guide article { margin-top: 32px; }
   .guide article p { font-size: 16px; }
   .guide .maker-nav { font-size: 14px; }
+  .guide .help-actions a { gap: 10px; padding: 12px; }
+  .help-actions strong { font-size: clamp(14px, 4vw, 16px); }
   .chat-shell .share-button { display: block; padding: 0 9px; font-size: 12px; }
   .chat-shell .composer textarea { font-size: 16px; }
   .welcome-logo { width: 46px; }

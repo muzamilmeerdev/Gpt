@@ -1,15 +1,37 @@
 import Link from "next/link";
-import { github, publicMetadata } from "@/lib/site";
+import { author, github, publicMetadata } from "@/lib/site";
 import { Guide } from "../guide";
 
 export const metadata = publicMetadata("/help", "Help and installation | New GPT",
-  "Learn how to install New GPT, sign in, upload notes, choose an AI provider and manage your conversations.");
+  "Contact Muzamil Ahmad Mir for help with New GPT or learn how to install the app, sign in, upload notes and manage conversations.");
+
+const supportEmail = "muzamilmeerdev@gmail.com";
+const supportPhone = "+91 91035 94759";
 
 export default function Help() {
   return (
     <Guide title="Help & installation">
-      <p>New GPT is an independent AI chat app for studying, writing and programming. You need an internet connection to sign in and chat.</p>
+      <section className="help-contact" id="contact" aria-labelledby="contact-heading" data-nosnippet="">
+        <h2 id="contact-heading">Contact {author.name}</h2>
+        <div className="help-actions">
+          <a href={`mailto:${supportEmail}?subject=New%20GPT%20support`}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+              <rect x="2" y="4" width="20" height="16" rx="3" />
+              <path d="m3 6 9 7 9-7" />
+            </svg>
+            <span>Email<strong>{supportEmail}</strong></span>
+          </a>
+          <a href={`tel:${supportPhone.replaceAll(" ", "")}`}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4.6 2.5h3a1.6 1.6 0 0 1 1.5 1.2L10 7a1.7 1.7 0 0 1-.5 1.7L8 10.2A15 15 0 0 0 13.8 16l1.5-1.5A1.7 1.7 0 0 1 17 14l3.3.9a1.6 1.6 0 0 1 1.2 1.5v3a2 2 0 0 1-2.2 2.1A19 19 0 0 1 2.5 4.7a2 2 0 0 1 2.1-2.2Z" />
+            </svg>
+            <span>Call<strong>{supportPhone}</strong></span>
+          </a>
+        </div>
+        <p>For your privacy, leave out passwords, sign-in codes, API keys and private chats.</p>
+      </section>
       <h2>Getting started</h2>
+      <p>New GPT is an independent AI chat app for studying, writing and programming. You need an internet connection to sign in and chat.</p>
       <details open>
         <summary>How do I install New GPT?</summary>
         <p>Choose <strong>Install</strong> at the bottom of this page. If your browser doesn’t offer an install prompt, open the site in Safari on iPhone and choose Share → Add to Home Screen. On Android, look in the Chrome menu for Add to Home screen.</p>
