@@ -4,8 +4,9 @@ import { AppTools } from "./app-tools";
 import "./globals.css";
 import "./public.css";
 import "./brand.css";
+import "./chat.css";
 
-export const viewport: Viewport = { themeColor: "#103d42" };
+export const viewport: Viewport = { themeColor: "#103d42", interactiveWidget: "resizes-content" };
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),

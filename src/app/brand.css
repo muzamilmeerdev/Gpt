@@ -88,7 +88,7 @@
 .reset-page .auth-switch { display: inline-block; }
 .app-state { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: #eff7f2; color: #103d42; padding: 24px; gap: 12px; }
 .app-state h1 { font: 400 clamp(36px, 5vw, 60px)/1.05 Georgia,serif; letter-spacing: -.045em; }
-.app-state .app-mark, .welcome-logo { width: 54px; }
+.app-state .app-mark { width: 54px; }
 .sidebar-brand .app-mark, .reply-logo { width: 30px; height: 30px; }
 .sidebar-brand { padding-left: 4px; white-space: nowrap; }
 .sidebar-shade { display: none; }
@@ -96,21 +96,8 @@
 .sidebar-foot .creator-credit { margin: 6px 8px; white-space: nowrap; font-size: 12px; }
 .sidebar-foot button > span:nth-child(2), .model-picker span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .model-picker { min-width: 0; white-space: nowrap; }
-.model-picker svg, .share-button { flex: none; }
-.welcome { min-height: 0; overflow-y: auto; justify-content: safe center; }
-.welcome > h1 { margin: 16px 0 6px; }
-.welcome .creator-credit { margin-bottom: 26px; }
-.prompt-grid button { border-radius: 16px; }
-.prompt-icon { background: #e0efe8; color: #103d42; border-color: transparent; }
+.model-picker svg { flex: none; }
 .about-app .app-links { max-width: 365px; }
-.chat-shell .mic-button:not(:disabled) { background: #103d42; color: white; }
-.dark .chat-shell .mic-button:not(:disabled) { background: #dff3e9; color: #103d42; }
-.dark .chat-shell .app-mark { outline: 1px solid #ffffff26; }
-.chat-shell .composer-wrap { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
-@media (max-width: 900px) {
-  .sidebar-shade { display: block; position: absolute; inset: 0; background: #081c2452; z-index: 19; }
-  .history-more { opacity: 1; }
-}
 @media (max-width: 580px) {
   .login-intro h1, .maker-brand { font-size: 20px; }
   .login-intro .app-mark, .maker-brand .app-mark { width: 31px; }
@@ -123,8 +110,5 @@
   .guide .maker-nav { font-size: 14px; }
   .guide .help-actions a { gap: 10px; padding: 12px; }
   .help-actions strong { font-size: clamp(14px, 4vw, 16px); }
-  .chat-shell .share-button { display: block; padding: 0 9px; font-size: 12px; }
-  .chat-shell .composer textarea { font-size: 16px; }
-  .welcome-logo { width: 46px; }
-  .welcome .creator-credit { margin-bottom: 18px; }
+
 }

@@ -5,6 +5,7 @@ import { getDecryptedSettings } from "@/lib/user-settings";
 import { documentContext, validAttachments } from "@/lib/attachment-validation";
 import { hostedChat } from "@/lib/hosted-ai";
 import { GROQ_MODEL, selectModel } from "@/lib/ai-models";
+import { searchAnswer, searchPayload, WEB_QUERY_LIMIT } from "@/lib/web-search";
 
 export const maxDuration = 300;
 
@@ -163,7 +164,13 @@ async function providerResponse(settings: ChatSettings, messages: StoredMessage[
   return openAIRequest(settings, messages, accessToken, signal);
 }
 
-async function* readEvents(response: Response) {
+async function* readEvents(response: Response, webSearch: boolean) {
+  if (webSearch) {
+    const result = await response.json();
+    const content = searchAnswer(result.choices?.[0]?.message);
+    yield { choices: [{ delta: { content } }], usage: result.usage };
+    return;
+  }
   const reader = response.body?.getReader();
   if (!reader) throw new Error("The AI provider returned an empty response.");
   const decoder = new TextDecoder();
@@ -213,6 +220,7 @@ export async function POST(request: NextRequest) {
       history?: StoredMessage[];
       regenerate?: boolean;
       useSharedGroq?: boolean;
+      webSearch?: boolean;
     };
     const temporary = body.temporary === true;
     if (body.message !== undefined && (typeof body.message !== "string" || body.message.length > 100_000)) return NextResponse.json({ error: "Message must be text up to 100,000 characters." }, { status: 400 });
@@ -223,8 +231,15 @@ export async function POST(request: NextRequest) {
     const chatId = body.chatId;
     if (!temporary && !chatId) return NextResponse.json({ error: "A conversation is required." }, { status: 400 });
 
-    const savedSettings = await getDecryptedSettings(auth.accessToken, auth.user.id) as ChatSettings | null;
+    const webSearch = body.webSearch === true;
     const groqKey = process.env.GROQ_API_KEY?.trim();
+    if (webSearch) {
+      if (!groqKey) return NextResponse.json({ error: "Web search is unavailable. Try a normal chat." }, { status: 503 });
+      if (body.regenerate || body.attachments?.length || !body.message?.trim() || body.message.length > WEB_QUERY_LIMIT) {
+        return NextResponse.json({ error: "Web search needs a new text question of up to 2,000 characters without files." }, { status: 400 });
+      }
+    }
+    const savedSettings = webSearch ? null : await getDecryptedSettings(auth.accessToken, auth.user.id) as ChatSettings | null;
     const settings: ChatSettings = {
       ...selectModel(savedSettings, Boolean(savedSettings?.apiKey), Boolean(groqKey), process.env.OPENAI_MODEL || undefined),
       endpoint: savedSettings?.endpoint ?? null,
@@ -265,12 +280,17 @@ export async function POST(request: NextRequest) {
     let history: StoredMessage[];
     let regenerateMessageId: string | undefined;
     if (temporary) {
-      history = Array.isArray(body.history) ? body.history.slice(-40) : [];
+      history = !webSearch && Array.isArray(body.history) ? body.history.slice(-40) : [];
       if (body.message?.trim()) history.push({ role: "user", content: body.message.trim(), attachments: body.attachments || [] });
     } else {
       const chats = await dbRequest<Array<{ id: string; title: string; temporary: boolean }>>(auth.accessToken, "chats", "GET", `select=id,title,temporary&id=eq.${encodeURIComponent(chatId!)}&user_id=eq.${auth.user.id}&limit=1`);
       if (!chats[0] || chats[0].temporary) return NextResponse.json({ error: "Conversation not found." }, { status: 404 });
-      const previous = await dbRequest<StoredMessage[]>(auth.accessToken, "messages", "GET", `select=id,role,content,attachments&chat_id=eq.${encodeURIComponent(chatId!)}&user_id=eq.${auth.user.id}&order=created_at.desc&limit=100`);
+      const scope = `chat_id=eq.${encodeURIComponent(chatId!)}&user_id=eq.${auth.user.id}`;
+      // Searches only need to know whether this chat needs a title.
+      const previous = webSearch ? [] : await dbRequest<StoredMessage[]>(auth.accessToken, "messages", "GET", `select=id,role,content,attachments&${scope}&order=created_at.desc&limit=100`);
+      const firstMessage = webSearch
+        ? !(await dbRequest<{ id: string }[]>(auth.accessToken, "messages", "GET", `select=id&${scope}&limit=1`)).length
+        : previous.length === 0;
       previous.reverse();
       if (body.regenerate) {
         if (previous.at(-1)?.role === "assistant") {
@@ -289,7 +309,7 @@ export async function POST(request: NextRequest) {
           provider: settings.provider,
           model: settings.model,
         }, "return=minimal");
-        if (previous.length === 0) {
+        if (firstMessage) {
           await dbRequest(auth.accessToken, "chats", "PATCH", `id=eq.${encodeURIComponent(chatId!)}&user_id=eq.${auth.user.id}`, {
             title: userMessage.content.slice(0, 80) || "New chat",
             updated_at: new Date().toISOString(),
@@ -305,7 +325,14 @@ export async function POST(request: NextRequest) {
     if (sharedGroq && history.some(message => message.attachments?.some(file => file.type.startsWith("image/")))) {
       return NextResponse.json({ error: "This chat contains images. Start a new chat or select a vision model." }, { status: 400 });
     }
-    const upstream = await providerResponse(settings, history, auth.accessToken, request.signal);
+    const upstream = webSearch ? await fetch(openAiEndpoint("groq"), {
+      method: "POST",
+      headers: { Authorization: `Bearer ${settings.apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify(searchPayload(history[0].content, GROQ_MODEL)),
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(90_000)]),
+      cache: "no-store",
+      redirect: "error",
+    }) : await providerResponse(settings, history, auth.accessToken, request.signal);
     if (!upstream.ok) {
       if (settings.gatewayUrl || sharedGroq) {
         if (sharedGroq && upstream.status === 401) {
@@ -315,6 +342,9 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ error: "This request exceeds the shared model’s input limit. Try a shorter document or start a new chat." }, { status: 413 });
         }
         const limited = upstream.status === 429 || upstream.status === 402;
+        if (webSearch) return NextResponse.json({
+          error: limited ? "The web search limit has been reached. Try again later." : "Web search could not complete. Try a shorter question or send without search.",
+        }, { status: limited ? 429 : 502 });
         return NextResponse.json({
           error: limited ? "Shared AI usage limit reached. Try again later." : "Shared AI is unavailable. Try again later.",
         }, { status: limited ? 429 : 502 });
@@ -333,7 +363,7 @@ export async function POST(request: NextRequest) {
         let usage = { prompt_tokens: 0, completion_tokens: 0 };
         void (async () => {
           try {
-            for await (const event of readEvents(upstream)) {
+            for await (const event of readEvents(upstream, webSearch)) {
               const record = event as Record<string, unknown>;
               if (record.error || record.type === "error") throw new Error("The AI provider interrupted the response. Please try again.");
               const token = tokenText(settings.provider, record);

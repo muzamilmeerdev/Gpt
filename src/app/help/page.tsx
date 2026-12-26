@@ -51,6 +51,10 @@ export default function Help() {
       </details>
       <h2>Working with chats</h2>
       <details>
+        <summary>How do I search the web?</summary>
+        <p>Tap Web search next to the plus button and ask a complete question. Search uses the site’s shared Groq service for that message only. Leave files out and include the place or date you care about. Open the source links to check the details.</p>
+      </details>
+      <details>
         <summary>How can I ask about my notes?</summary>
         <p>Tap the plus button and choose a PDF, DOCX, text file or supported image. Wait for the upload to finish, then try asking “Can you explain the first example in my notes?” Check the answer against the original document.</p>
       </details>

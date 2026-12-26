@@ -8,6 +8,7 @@ import "highlight.js/styles/github.css";
 import { AppLinks, Credit } from "./app-tools";
 import { appName } from "@/lib/site";
 import { GROQ_MODEL } from "@/lib/ai-models";
+import { WEB_QUERY_LIMIT } from "@/lib/web-search";
 
 type Attachment = { name: string; type: string; path: string; text?: string; data?: string; size?: number };
 type Message = {
@@ -52,7 +53,15 @@ const Icon = ({ name, size = 20 }: { name: string; size?: number }) => {
     menu: <><path d="M4 6h16M4 12h16M4 18h16" /></>,
     edit: <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z" /></>,
     more: <><circle cx="5" cy="12" r="1" fill="currentColor" /><circle cx="12" cy="12" r="1" fill="currentColor" /><circle cx="19" cy="12" r="1" fill="currentColor" /></>,
-    send: <><path d="m22 2-7 20-4-9-9-4zM22 2 11 13" /></>,
+    send: <path d="M12 20V4m-7 7 7-7 7 7" strokeWidth="2.3" />,
+    panel: <><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9 4v16" /></>,
+    temporary: <><path strokeDasharray="3 3" d="M4 16a9 9 0 1 1 4 4L3 21z" /><path d="M12 8v4l2.5 1.5" /></>,
+    sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></>,
+    moon: <path d="M21 13a9 9 0 0 1-10-10 9 9 0 1 0 10 10Z" />,
+    idea: <path d="M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9zM10 21h4" />,
+    book: <><path d="M12 6c-2-2-7-2-10-1v14c3-1 8-1 10 1 2-2 7-2 10-1V5c-3-1-8-1-10 1Zm0 0v14" /></>,
+    sound: <><path d="M11 4 6 9H3v6h3l5 5V4Zm4 4a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14" /></>,
+    refresh: <path d="m3 4 0 6h6M3.5 10a9 9 0 1 1 2 8" />,
     attach: <><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" /></>,
     mic: <><rect x="9" y="2" width="6" height="12" rx="3" /><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8" /></>,
     copy: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></>,
@@ -67,10 +76,10 @@ const Icon = ({ name, size = 20 }: { name: string; size?: number }) => {
 };
 
 const suggestedPrompts = [
-  { icon: "globe", title: "Explore a topic", text: "Explain quantum computing simply" },
-  { icon: "code", title: "Write code", text: "Build a responsive pricing section" },
-  { icon: "edit", title: "Improve writing", text: "Rewrite this email professionally" },
-  { icon: "image", title: "Brainstorm ideas", text: "Create a launch campaign for a startup" },
+  { icon: "edit", title: "Help me write", text: "Help me write " },
+  { icon: "code", title: "Code", text: "Help me build " },
+  { icon: "idea", title: "Brainstorm", text: "Brainstorm ideas for " },
+  { icon: "book", title: "Learn", text: "Explain this step by step: " },
 ];
 
 async function consumeResponse(response: Response, onUpdate: (content: string) => void) {
@@ -117,6 +126,8 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
   const [activeId, setActiveId] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [webSearch, setWebSearch] = useState(false);
+  const [searchingWeb, setSearchingWeb] = useState(false);
   const [dark, setDark] = useState(() => typeof window !== "undefined" && localStorage.getItem("chatgpt-clone-theme") === "dark");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsLoading, setSettingsLoading] = useState(false);
@@ -144,12 +155,16 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
   const abortControllerRef = useRef<AbortController | null>(null);
   const recognitionRef = useRef<Recognition | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const followReply = useRef(true);
+  const pending = useRef(false);
 
   const userId = user?.id;
   const includedModel = hostedProvider === provider && hostedModel === model;
   const canChooseSharedGroq = includedModel && provider === "groq" && hasApiKey;
   const active = conversations.find((item) => item.id === activeId);
   const messages = active?.messages ?? noMessages;
+  const canSearchWeb = hostedProvider === "groq";
 
   useEffect(() => {
     fetch("/api/auth/me")
@@ -194,10 +209,19 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
   }, [dark]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (followReply.current) messagesEndRef.current?.scrollIntoView({ block: "end" });
   }, [messages, loading]);
 
+  useEffect(() => {
+    const field = inputRef.current;
+    if (!field) return;
+    field.style.height = "auto";
+    field.style.height = field.scrollHeight + "px";
+  }, [input, userId]);
+
   const loadChat = async (id: string) => {
+    followReply.current = true;
+    setWebSearch(false);
     setActiveId(id);
     if (id.startsWith("temp-")) return;
     const response = await fetch(`/api/chats/${id}`);
@@ -222,7 +246,6 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
         messages: existing.find((item) => item.id === chat.id)?.messages || [],
       }))];
     });
-    if (!activeId && chats[0]) void loadChat(chats[0].id);
   };
 
   const loadUsage = async () => {
@@ -241,7 +264,6 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
       if (cancelled) return;
       const chats = (chatData.chats || []).map((chat: Omit<Conversation, "messages">) => ({ ...chat, messages: [] }));
       setConversations((existing) => [...chats.map((chat: Conversation) => ({ ...chat, messages: existing.find((item) => item.id === chat.id)?.messages ?? [] })), ...existing.filter((item) => item.temporary)]);
-      if (chats[0]) void loadChat(chats[0].id);
       const saved = settingsData.settings;
       setHostedModel(settingsData.hostedModel ?? null);
       setHostedProvider(settingsData.hostedProvider ?? null);
@@ -269,6 +291,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
           abortControllerRef.current?.abort();
           setConversations([]);
           setActiveId(null);
+          setWebSearch(false);
           setInput("");
           setAttachments([]);
           setApiKey("");
@@ -408,6 +431,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
     setSearchOpen(false);
     setSearchQuery("");
     setShowArchived(false);
+    setWebSearch(false);
     setVoiceActive(false);
     setSpeaking(false);
     setUser(null);
@@ -480,7 +504,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
   };
 
   const discardDraft = async (allowWhileLoading = false) => {
-    if (uploading || (loading && !allowWhileLoading)) { setSettingsError("Please finish or stop the current operation first."); return false; }
+    if (uploading || ((pending.current || loading) && !allowWhileLoading)) { setSettingsError("Please finish or stop the current operation first."); return false; }
     if (!input.trim() && !attachments.length) return true;
     if (!window.confirm("Discard the current draft and its unsent attachments?")) return false;
     const storedFiles = attachments.filter((file) => !file.path.startsWith("temporary/"));
@@ -524,24 +548,39 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
 
   const startNewChat = async (temporary = false) => {
     if (!await discardDraft()) return;
-    await createConversation(temporary);
+    setChatMenuId(null);
+    setSettingsError("");
+    setWebSearch(false);
+    setSearchQuery("");
+    setSearchOpen(false);
+    setShowArchived(false);
+    if (temporary) await createConversation(true);
+    else setActiveId(null);
     if (window.matchMedia("(max-width: 900px)").matches) setSidebarOpen(false);
+    else inputRef.current?.focus();
   };
 
   const sendMessage = async (text = input, regenerate = false) => {
     const typedContent = text.trim();
-    if ((!typedContent && !attachments.length && !regenerate) || loading || uploading) return;
+    if ((!typedContent && !attachments.length && !regenerate) || pending.current || loading || uploading) return;
+    const search = !regenerate && webSearch && canSearchWeb;
+    if (search && (attachments.length || typedContent.length > WEB_QUERY_LIMIT)) {
+      setSettingsError("Web search takes up to 2,000 characters and no attachments.");
+      return;
+    }
+    pending.current = true;
+    followReply.current = true;
     const content = typedContent || "Please analyze the attached file.";
 
     let conversation = conversations.find((item) => item.id === activeId);
     if (!conversation) {
       try { conversation = await createConversation(); }
       catch (error) {
+        pending.current = false;
         setSettingsError(error instanceof Error ? error.message : "Could not create chat.");
         return;
       }
     }
-    if (!conversation) return;
     const chatId = conversation.id;
     const isTemporary = Boolean(conversation.temporary);
     const messageAttachments = regenerate ? [] : attachments;
@@ -561,8 +600,12 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
         ? { ...item, title: item.title === "New chat" ? content.slice(0, 80) || "Attached file" : item.title, messages: [...nextMessages, { id: "streaming", role: "assistant", content: "" }] }
         : item,
     ));
-    setInput("");
-    setAttachments([]);
+    if (!regenerate) {
+      setInput("");
+      setAttachments([]);
+      setWebSearch(false);
+    }
+    setSearchingWeb(search);
     setLoading(true);
     setSettingsError("");
     const controller = new AbortController();
@@ -577,9 +620,10 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
           chatId: isTemporary ? undefined : chatId,
           useSharedGroq: canChooseSharedGroq && localStorage.getItem(`shared-groq-${userId}`) === "true",
           temporary: isTemporary,
+          webSearch: search,
           message: regenerate ? undefined : content,
           attachments: messageAttachments,
-          history: isTemporary ? (regenerate ? baseMessages : previousMessages) : undefined,
+          history: isTemporary && !search ? (regenerate ? baseMessages : previousMessages) : undefined,
           regenerate,
         }),
       });
@@ -606,7 +650,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
       if (error instanceof DOMException && error.name === "AbortError") {
         setConversations((items) => items.map((item) =>
           item.id === chatId
-            ? { ...item, messages: item.messages.map((entry) => entry.id === "streaming" ? { ...entry, id: crypto.randomUUID() } : entry) }
+            ? { ...item, messages: item.messages.map((entry) => entry.id === "streaming" ? { ...entry, id: crypto.randomUUID(), content: entry.content || "Response stopped." } : entry) }
             : item,
         ));
         return;
@@ -619,10 +663,12 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
       }
       setConversations((items) => items.map((item) =>
         item.id === chatId
-          ? { ...item, messages: item.messages.map((entry) => entry.id === "streaming" ? { ...entry, content: `Error: ${message}` } : entry) }
+          ? { ...item, messages: item.messages.map((entry) => entry.id === "streaming" ? { ...entry, id: crypto.randomUUID(), content: `Error: ${message}` } : entry) }
           : item,
       ));
     } finally {
+      pending.current = false;
+      setSearchingWeb(false);
       setLoading(false);
       abortControllerRef.current = null;
     }
@@ -638,7 +684,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
     }
     setConversations((items) => {
       const next = items.filter((item) => item.id !== id);
-      if (activeId === id) setActiveId(next[0]?.id ?? null);
+      if (activeId === id) setActiveId(null);
       return next;
     });
   };
@@ -789,23 +835,26 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
   }
 
   return (
-    <main className="chat-shell">
+    <main className={`chat-shell${loading ? " is-replying" : ""}`}>
       {sidebarOpen && <button className="sidebar-shade" aria-label="Dismiss sidebar" onClick={() => setSidebarOpen(false)} />}
       <aside inert={!sidebarOpen} className={`sidebar ${sidebarOpen ? "sidebar-open" : "sidebar-collapsed"}`}>
         <div className="sidebar-head">
           <button className="sidebar-brand" aria-label="New GPT settings" onClick={openSettings}>
             <span className="app-mark" aria-hidden="true" />{appName}
           </button>
-          <button className="icon-button" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar">
-            <Icon name="menu" />
+          <button className="icon-button" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar" title="Close sidebar">
+            <Icon name="panel" />
           </button>
         </div>
 
         <nav className="side-nav">
           <button onClick={() => void startNewChat().catch((error) => setSettingsError(error.message))}><Icon name="edit" size={18} /><span>New chat</span></button>
-          <button onClick={() => setSearchOpen((value) => !value)}><Icon name="search" size={18} /><span>Search chats</span></button>
+          <button aria-expanded={searchOpen} onClick={() => {
+            if (searchOpen && searchQuery) { setSearchQuery(""); void loadChats(); }
+            setSearchOpen(!searchOpen);
+          }}><Icon name="search" size={18} /><span>Search chats</span></button>
           <button onClick={() => void discardDraft().then((ok) => { if (ok) { setShowArchived((value) => !value); setSearchQuery(""); } })}><Icon name="folder" size={18} /><span>{showArchived ? "All chats" : "Archived chats"}</span></button>
-          <button onClick={() => void startNewChat(true).catch((error) => setSettingsError(error.message))}><Icon name="chat" size={18} /><span>Temporary chat</span></button>
+          <button onClick={() => void startNewChat(true).catch((error) => setSettingsError(error.message))}><Icon name="temporary" size={18} /><span>Temporary chat</span></button>
         </nav>
 
         {searchOpen && (
@@ -819,7 +868,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
             {conversations.filter((item) => item.temporary ? !showArchived : true).map((item) => (
               <div className={`history-row ${item.id === activeId ? "active" : ""}`} key={item.id}>
                 <button onClick={() => void switchChat(item.id).catch(() => setSettingsError("Could not open the conversation."))}>
-                  <Icon name="chat" size={16} />
+                  {item.temporary && <Icon name="temporary" size={16} />}
                   <span>{item.title}</span>
                 </button>
                 <div className="chat-row-actions">
@@ -847,45 +896,48 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
         </div>
       </aside>
 
-      <section className="main-panel">
+      <section className={`main-panel${messages.length ? "" : " fresh-chat"}`}>
         <header className="topbar">
           {!sidebarOpen && (
             <button className="icon-button" onClick={() => setSidebarOpen(true)} aria-label="Open sidebar">
               <Icon name="menu" />
             </button>
           )}
-          <button className="model-picker" onClick={openSettings}>
-            {appName} <span>{model}</span><Icon name="chevron" size={14} />
+          <button className="model-picker" onClick={openSettings} title={model + " · Settings"}>
+            {active?.temporary ? "Temporary chat" : appName}
+            {!active?.temporary && <span>{model === GROQ_MODEL ? "GPT-OSS 120B" : model}</span>}
+            <Icon name="chevron" size={14} />
           </button>
-          {messages.length > 0 && <button className="share-button" aria-live="polite" onClick={async () => {
+          <div className="top-actions">
+          {messages.length > 0 && <button className="icon-button" aria-label="Copy chat" title="Copy chat" onClick={async () => {
             const text = messages.map((message) => `${message.role === "user" ? "You" : "New GPT"}: ${message.content}`).join("\n\n");
             try { await navigator.clipboard.writeText(text); setCopyNotice("Copied"); }
             catch { setCopyNotice("Copy failed"); }
-          }}>{copyNotice || "Copy chat"}</button>}
+          }}><Icon name="copy" size={18} /></button>}
+          <button className="icon-button" onClick={() => setDark(!dark)} aria-label={dark ? "Light mode" : "Dark mode"} title={dark ? "Light mode" : "Dark mode"}>
+            <Icon name={dark ? "sun" : "moon"} size={19} />
+          </button>
+          <button className="icon-button" title="New chat" aria-label="New chat" onClick={() => void startNewChat()}><Icon name="edit" size={19} /></button>
+          </div>
         </header>
 
+        {copyNotice && <div className="copy-notice" role="status">{copyNotice}</div>}
         {settingsError && <div className="app-error" role="alert"><span>{settingsError}</span><button onClick={() => setSettingsError("")}>×</button></div>}
+        <div className="chat-body">
         {messages.length === 0 ? (
           <div className="welcome">
-            <div className="app-mark welcome-logo" aria-hidden="true" />
-            <h1>What can I help with?</h1>
-            <Credit />
-            <div className="prompt-grid">
-              {suggestedPrompts.map((prompt) => (
-                <button key={prompt.title} onClick={() => sendMessage(prompt.text)}>
-                  <span className="prompt-icon"><Icon name={prompt.icon} size={19} /></span>
-                  <span>
-                    <strong>{prompt.title}</strong>
-                    <small>{prompt.text}</small>
-                  </span>
-                </button>
-              ))}
+            <div className="app-mark welcome-logo" aria-hidden="true">
+              <span className="orb-orbit" /><span className="orb-orbit" />
             </div>
+            <h1>{active?.temporary ? "Temporary chat" : "What can I help with?"}</h1>
           </div>
         ) : (
-          <div className="messages">
+          <div className="messages" onScroll={(event) => {
+            const el = event.currentTarget;
+            followReply.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+          }}>
             {messages.map((message) => (
-              <div className={`message ${message.role}`} key={message.id}>
+              <div className={`message ${message.role}${message.id === "streaming" ? " responding" : ""}`} key={message.id}>
                 {message.role === "assistant" && <div className="app-mark reply-logo" role="img" aria-label={appName} />}
                 <div className="message-content">
                   {message.attachments?.length ? (
@@ -893,11 +945,19 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
                       {message.attachments.map((file) => <span className="file-chip" key={file.path}><Icon name={file.type.startsWith("image/") ? "image" : "attach"} size={15} />{file.name}</span>)}
                     </div>
                   ) : null}
+                  {message.id === "streaming" && !message.content && (
+                    <span className="thinking-label" role="status">
+                      {searchingWeb ? "Searching the web" : "Thinking"}<span aria-hidden="true">…</span>
+                    </span>
+                  )}
                   {message.role === "assistant" ? (
                     <ReactMarkdown
                       remarkPlugins={[remarkGfm]}
                       rehypePlugins={[rehypeHighlight]}
                       components={{
+                        a({ children, href }) {
+                          return <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
+                        },
                         pre({ children }) {
                           const plainText = (node: React.ReactNode): string => {
                           if (typeof node === "string" || typeof node === "number") return String(node);
@@ -918,12 +978,12 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
                       {message.content || (message.id === "streaming" ? " " : "")}
                     </ReactMarkdown>
                   ) : <p>{message.content}</p>}
-                  {message.role === "assistant" && (
+                  {message.role === "assistant" && message.id !== "streaming" && (
                     <div className="message-actions">
-                      <button onClick={() => navigator.clipboard.writeText(message.content)} aria-label="Copy"><Icon name="copy" size={16} /></button>
-                      <button onClick={() => speakMessage(message.content)} aria-label="Read response aloud"><Icon name="mic" size={16} /></button>
+                      <button onClick={() => navigator.clipboard.writeText(message.content).then(() => setCopyNotice("Copied"), () => setCopyNotice("Copy failed"))} aria-label="Copy"><Icon name="copy" size={16} /></button>
+                      <button onClick={() => speakMessage(message.content)} aria-label="Read response aloud"><Icon name="sound" size={17} /></button>
                       {messages.at(-1)?.id === message.id && !loading && (
-                        <button onClick={() => void sendMessage("", true)} aria-label="Regenerate response">↻</button>
+                        <button onClick={() => void sendMessage("", true)} aria-label="Regenerate response" title="Regenerate with your chat model"><Icon name="refresh" size={16} /></button>
                       )}
                     </div>
                   )}
@@ -935,7 +995,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
         )}
 
         <div className="composer-wrap">
-          <div className="composer">
+          <div className={`composer${webSearch ? " search-active" : ""}`}>
             {attachments.length > 0 && (
               <div className="attachment-list">
                 {attachments.map((file) => (
@@ -957,31 +1017,54 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
               </div>
             )}
             <textarea
+              ref={inputRef}
+              aria-label="Message New GPT"
               value={input}
               onChange={(event) => setInput(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey) {
+                if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && !window.matchMedia("(pointer: coarse)").matches) {
                   event.preventDefault();
                   sendMessage();
                 }
               }}
-              placeholder={active?.temporary ? "Message temporary chat" : "Message New GPT"}
+              placeholder={webSearch ? "Search the web for…" : active?.temporary ? "Message temporary chat" : "Ask anything"}
               rows={1}
             />
             <div className="composer-tools">
               <div>
                 <input ref={fileInputRef} type="file" multiple accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.webp,.gif" hidden onChange={(event) => void uploadFiles(event.target.files)} />
-                <button aria-label="Attach file" onClick={() => fileInputRef.current?.click()} disabled={uploading}><Icon name="plus" size={20} /></button>
-                <button aria-label="Voice input" className={voiceActive ? "voice-active" : ""} onClick={toggleVoiceInput}><Icon name="mic" size={18} /><span>{voiceActive ? "Listening" : "Voice"}</span></button>
+                <button aria-label="Attach file" title={webSearch ? "Turn off Web search to attach files" : "Attach file"} onClick={() => fileInputRef.current?.click()} disabled={uploading || webSearch}><Icon name="plus" size={22} /></button>
+                {canSearchWeb && <button className="web-search" aria-pressed={webSearch}
+                  title={attachments.length ? "Remove files before searching" : "Search the web with shared Groq"}
+                  disabled={uploading || attachments.length > 0}
+                  onClick={() => { setWebSearch(!webSearch); inputRef.current?.focus(); }}>
+                  <Icon name="globe" size={17} />Web search
+                </button>}
                 {uploading && <span className="uploading-label">Uploading…</span>}
               </div>
+              <div>
+              <button aria-label={voiceActive ? "Stop voice input" : "Voice input"} title="Voice input" className={voiceActive ? "voice-active" : ""} onClick={toggleVoiceInput}><Icon name="mic" size={20} /></button>
               {loading
                 ? <button className="stop-button" onClick={() => abortControllerRef.current?.abort()} aria-label="Stop generating">■</button>
-                : <button className="mic-button" aria-label="Send message" onClick={() => void sendMessage()} disabled={uploading || (!input.trim() && !attachments.length)}><Icon name="send" size={18} /></button>}
+                : <button className="mic-button" aria-label="Send message" onClick={() => void sendMessage()} disabled={uploading || (!input.trim() && !attachments.length)}><Icon name="send" size={21} /></button>}
+              </div>
             </div>
           </div>
-          <p className="disclaimer">{active?.temporary ? "Temporary chat isn’t saved to your account. Usage totals may still be recorded." : "New GPT can make mistakes. Check important info."}</p>
+          {webSearch && <p className="web-hint" role="status">Only this question goes to shared Groq for web search.</p>}
         </div>
+        {!messages.length && <div className="prompt-grid">
+          {suggestedPrompts.map((prompt) => (
+            <button key={prompt.title} onClick={() => {
+              setInput((draft) => {
+                const prefix = suggestedPrompts.find((item) => draft.startsWith(item.text));
+                return prompt.text + draft.slice(prefix?.text.length ?? 0);
+              });
+              inputRef.current?.focus();
+            }}><Icon name={prompt.icon} size={17} />{prompt.title}</button>
+          ))}
+        </div>}
+        </div>
+        <p className="disclaimer">{active?.temporary ? "Temporary chats aren’t saved. Usage may still be recorded." : "New GPT can make mistakes. Check important info."}</p>
       </section>
       {settingsOpen && (
         <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setSettingsOpen(false)}>
