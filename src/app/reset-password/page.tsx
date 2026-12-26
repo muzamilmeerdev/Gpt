@@ -41,9 +41,9 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <main className="auth-page">
+    <main className="auth-page reset-page">
       <section className="auth-card">
-        <div className="welcome-mark">O</div>
+        <div className="reset-brand"><span className="app-mark" aria-hidden="true" />New GPT</div>
         <h1>Reset password</h1>
         <p>{message}</p>
         {!ready && !complete && <button className="auth-submit" onClick={() => {
@@ -67,7 +67,7 @@ export default function ResetPasswordPage() {
             <button className="auth-submit" type="submit">Update password</button>
           </form>
         )}
-        <Link className="auth-switch" href="/">Return to OpenChat</Link>
+        <Link className="auth-switch" href="/">Return to New GPT</Link>
       </section>
     </main>
   );

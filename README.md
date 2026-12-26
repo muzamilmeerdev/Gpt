@@ -1,6 +1,6 @@
-# OpenChat
+# New GPT
 
-OpenChat is a self-hostable, ChatGPT-style application built on Next.js. It uses Supabase Auth, PostgreSQL, and private object storage for accounts, chat history, and files. API keys entered in Settings are encrypted on the server and are never sent back to the browser.
+New GPT is a self-hostable, ChatGPT-style application built on Next.js. It uses Supabase Auth, PostgreSQL, and private object storage for accounts, chat history, and files. API keys entered in Settings are encrypted on the server and are never sent back to the browser.
 
 ## Features
 
@@ -68,7 +68,7 @@ Open `http://localhost:3000`, create an account, then open **Settings** and conf
 
 1. Import [muzamilmeerdev/Gpt](https://github.com/muzamilmeerdev/Gpt) as a Next.js project. Use `main`, the repository root and the default Next.js build settings.
 2. In Vercel, set the production environment variables `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `ENCRYPTION_KEY`. Reuse the same encryption key for an existing database. Do not upload `.env.local`.
-3. Deploy and ensure [Vercel AI Gateway](https://vercel.com/docs/ai-gateway/authentication-and-byok) is available to the project. OpenChat uses the function's OIDC token for signed-in users on OpenAI `gpt-4o-mini` with no personal key. An optional server-side `AI_GATEWAY_API_KEY` takes precedence. Shared requests consume the team's gateway credits and have a 2,048 output token cap. Personal provider keys are sent directly to the selected provider.
+3. Deploy and ensure [Vercel AI Gateway](https://vercel.com/docs/ai-gateway/authentication-and-byok) is available to the project. New GPT uses the function's OIDC token for signed-in users on OpenAI `gpt-4o-mini` with no personal key. An optional server-side `AI_GATEWAY_API_KEY` takes precedence. Shared requests consume the team's gateway credits and have a 2,048 output token cap. Personal provider keys are sent directly to the selected provider.
 4. Apply only pending Supabase migrations in filename order. Set **Authentication → URL Configuration → Site URL** to the production HTTPS origin. Allow both that origin and its `/reset-password` path in **Redirect URLs**. Keep localhost redirects for development as needed.
 5. Configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) for signup and password reset emails to people outside the Supabase team.
 

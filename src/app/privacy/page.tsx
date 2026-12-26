@@ -1,0 +1,26 @@
+import Link from "next/link";
+import { publicMetadata } from "@/lib/site";
+import { Guide } from "../guide";
+
+export const metadata = publicMetadata("/privacy", "Privacy and data controls | New GPT",
+  "See how New GPT handles accounts, AI requests, uploaded files, temporary chats, cookies and personal API keys.");
+
+export default function Privacy() {
+  return (
+    <Guide title="Privacy & data">
+      <p>New GPT runs on Vercel and uses Supabase for sign-in, saved conversations and file storage. The public website includes a creator profile. Your chat history requires a signed-in account.</p>
+      <h2>Account and browser storage</h2>
+      <p>Supabase handles your email, display name and password sign-in. The app uses session cookies to keep you signed in and stores your theme preference in this browser. Log out in Settings when you finish on a shared device.</p>
+      <h2>Messages and attachments</h2>
+      <p>Regular conversations, extracted document text and attachment details are saved to your account. Uploaded files for regular chats use private storage. Files are processed when you attach them. Avoid sending confidential documents, passwords or other sensitive information.</p>
+      <p>To generate replies, the app sends your prompt, relevant conversation history and supported attachment content to your selected AI provider. Shared requests can pass through Vercel AI Gateway. Your provider’s data handling also applies.</p>
+      <h2>Temporary chats and usage</h2>
+      <p>Temporary conversations stay in the current page session. The server still processes messages and uploads, and the AI provider receives requests. Usage records can include the model, provider, time and token counts. The app does not save temporary chat messages to your account history.</p>
+      <h2>Your controls</h2>
+      <p>Use the conversation menu to delete a saved chat and its attachments. Archiving only hides a conversation from Recent chats. Removing a chat does not erase usage totals or records held separately by a provider.</p>
+      <p>Personal API keys are encrypted before storage and used on the server for requests. You can remove your saved key in Settings and revoke it with the provider. The voice feature uses the browser’s speech service, which may process audio remotely.</p>
+      <p>Share app sends the public website address. Copy chat puts the visible conversation text on your clipboard. Check what you paste before sharing it with anyone.</p>
+      <p>See <Link href="/help">Help & installation</Link> for instructions on managing chats and settings.</p>
+    </Guide>
+  );
+}

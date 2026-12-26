@@ -5,6 +5,8 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
 import "highlight.js/styles/github.css";
+import { AppLinks, Credit } from "./app-tools";
+import { appName } from "@/lib/site";
 
 type Attachment = { name: string; type: string; path: string; text?: string; data?: string; size?: number };
 type Message = {
@@ -105,7 +107,10 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
   const [authPassword, setAuthPassword] = useState("");
   const [authError, setAuthError] = useState("");
   const [authNotice, setAuthNotice] = useState("");
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => typeof window === "undefined" || !window.matchMedia("(max-width: 900px)").matches);
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [copyNotice, setCopyNotice] = useState("");
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [input, setInput] = useState("");
@@ -268,8 +273,41 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
     return () => clearTimeout(timeout);
   }, [searchOpen, searchQuery, showArchived, user]);
 
+  useEffect(() => {
+    if (!copyNotice) return;
+    const timer = setTimeout(() => setCopyNotice(""), 2200);
+    return () => clearTimeout(timer);
+  }, [copyNotice]);
+
+  useEffect(() => {
+    const narrow = window.matchMedia("(max-width: 900px)");
+    const resize = () => setSidebarOpen(!narrow.matches);
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      if (settingsOpen) setSettingsOpen(false);
+      else if (chatMenuId) setChatMenuId(null);
+      else if (narrow.matches) setSidebarOpen(false);
+    };
+    narrow.addEventListener("change", resize);
+    window.addEventListener("keydown", escape);
+    return () => {
+      narrow.removeEventListener("change", resize);
+      window.removeEventListener("keydown", escape);
+    };
+  }, [chatMenuId, settingsOpen]);
+
+  function switchMode(mode: typeof authMode) {
+    setAuthMode(mode);
+    setShowPassword(false);
+    setAuthPassword("");
+    setAuthError("");
+    setAuthNotice("");
+  }
+
   const submitAuth = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (authLoading || submitting) return;
+    setSubmitting(true);
     setAuthError("");
     setAuthNotice("");
     try {
@@ -295,6 +333,8 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to continue.");
+      setAuthPassword("");
+      setShowPassword(false);
       if (data.confirmationRequired) {
         setAuthNotice("Check your email to confirm your account, then log in.");
       } else {
@@ -303,6 +343,8 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
       }
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : "Unable to continue.");
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -412,8 +454,11 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
   };
 
   const switchChat = async (id: string) => {
-    if (id === activeId) return;
-    if (await discardDraft()) await loadChat(id);
+    if (id !== activeId) {
+      if (!await discardDraft()) return;
+      await loadChat(id);
+    }
+    if (window.matchMedia("(max-width: 900px)").matches) setSidebarOpen(false);
   };
 
   const createConversation = async (temporary = false) => {
@@ -439,7 +484,9 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
   };
 
   const startNewChat = async (temporary = false) => {
-    if (await discardDraft()) await createConversation(temporary);
+    if (!await discardDraft()) return;
+    await createConversation(temporary);
+    if (window.matchMedia("(max-width: 900px)").matches) setSidebarOpen(false);
   };
 
   const sendMessage = async (text = input, regenerate = false) => {
@@ -646,32 +693,34 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
         {children}
         <section className="auth-card" aria-labelledby="auth-heading" aria-busy={authLoading}>
           <h2 id="auth-heading">{authMode === "login" ? "Welcome back" : authMode === "signup" ? "Create your account" : "Reset your password"}</h2>
-          <p>{authMode === "login" ? "Log in to continue to OpenChat" : authMode === "signup" ? "Your chats sync securely to your account" : "We’ll email you a secure reset link"}</p>
+          <p>{authMode === "login" ? "Log in to continue to New GPT" : authMode === "signup" ? "Your chats sync securely to your account" : "We’ll email you a secure reset link"}</p>
           <form onSubmit={submitAuth}>
             {authMode === "signup" && (
               <label>
                 Name
-                <input value={authName} onChange={(event) => setAuthName(event.target.value)} placeholder="Your name" autoComplete="name" />
+                <input value={authName} onChange={(event) => setAuthName(event.target.value)} placeholder="Your name" autoComplete="name" required maxLength={80} />
               </label>
             )}
             <label>
               Email
-              <input type="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} placeholder="you@example.com" autoComplete="email" />
+              <input type="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} placeholder="you@example.com" autoComplete="email" required />
             </label>
             {authMode !== "forgot" && (
-              <label>
-                Password
-                <input type="password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} placeholder="At least 8 characters" autoComplete={authMode === "login" ? "current-password" : "new-password"} />
-              </label>
+              <div className="login-password">
+                <label htmlFor="account-password">Password</label>
+                <input id="account-password" type={showPassword ? "text" : "password"} value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} placeholder="At least 8 characters" autoComplete={authMode === "login" ? "current-password" : "new-password"} minLength={authMode === "signup" ? 8 : undefined} required />
+                <button type="button" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)}>{showPassword ? "Hide" : "Show"}</button>
+              </div>
             )}
-            {authError && <div className="auth-error">{authError}</div>}
-            {authNotice && <div className="auth-notice">{authNotice}</div>}
-            <button className="auth-submit" type="submit" disabled={authLoading}>{authMode === "login" ? "Continue" : authMode === "signup" ? "Create account" : "Send reset link"}</button>
+            {authError && <div className="auth-error" role="alert">{authError}</div>}
+            {authNotice && <div className="auth-notice" role="status">{authNotice}</div>}
+            <button className="auth-submit" type="submit" disabled={authLoading || submitting}>{submitting ? "Please wait…" : authMode === "login" ? "Continue" : authMode === "signup" ? "Create account" : "Send reset link"}</button>
           </form>
-          {authMode === "login" && <button className="auth-switch" onClick={() => { setAuthMode("forgot"); setAuthError(""); setAuthNotice(""); }}>Forgot password?</button>}
-          <button className="auth-switch" onClick={() => { setAuthMode(authMode === "login" ? "signup" : "login"); setAuthError(""); setAuthNotice(""); }}>
+          {authMode === "login" && <button className="auth-switch" disabled={submitting} onClick={() => switchMode("forgot")}>Forgot password?</button>}
+          <button className="auth-switch" disabled={submitting} onClick={() => switchMode(authMode === "login" ? "signup" : "login")}>
             {authMode === "login" ? "Create an account" : "Back to log in"}
           </button>
+          <AppLinks />
         </section>
       </main>
     );
@@ -679,10 +728,11 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
 
   return (
     <main className="chat-shell">
-      <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : "sidebar-collapsed"}`}>
+      {sidebarOpen && <button className="sidebar-shade" aria-label="Dismiss sidebar" onClick={() => setSidebarOpen(false)} />}
+      <aside inert={!sidebarOpen} className={`sidebar ${sidebarOpen ? "sidebar-open" : "sidebar-collapsed"}`}>
         <div className="sidebar-head">
-          <button className="icon-button brand" aria-label="OpenChat" title="OpenChat">
-            <span className="brand-mark">O</span>
+          <button className="sidebar-brand" aria-label="New GPT settings" onClick={() => setSettingsOpen(true)}>
+            <span className="app-mark" aria-hidden="true" />{appName}
           </button>
           <button className="icon-button" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar">
             <Icon name="menu" />
@@ -726,6 +776,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
         )}
 
         <div className="sidebar-foot">
+          <Credit />
           <button onClick={() => setSettingsOpen(true)}>
             <span className="avatar">{user.name.slice(0, 1).toUpperCase()}</span>
             <span>{user.name}</span>
@@ -742,19 +793,21 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
             </button>
           )}
           <button className="model-picker" onClick={() => setSettingsOpen(true)}>
-            OpenChat <span>{model}</span><Icon name="chevron" size={14} />
+            {appName} <span>{model}</span><Icon name="chevron" size={14} />
           </button>
-          <button className="share-button" onClick={() => {
-            const text = messages.map((message) => `${message.role === "user" ? "You" : "OpenChat"}: ${message.content}`).join("\n\n");
-            void navigator.clipboard.writeText(text);
-          }}>Copy chat</button>
+          {messages.length > 0 && <button className="share-button" aria-live="polite" onClick={async () => {
+            const text = messages.map((message) => `${message.role === "user" ? "You" : "New GPT"}: ${message.content}`).join("\n\n");
+            try { await navigator.clipboard.writeText(text); setCopyNotice("Copied"); }
+            catch { setCopyNotice("Copy failed"); }
+          }}>{copyNotice || "Copy chat"}</button>}
         </header>
 
         {settingsError && <div className="app-error" role="alert"><span>{settingsError}</span><button onClick={() => setSettingsError("")}>×</button></div>}
         {messages.length === 0 ? (
           <div className="welcome">
-            <div className="welcome-mark">O</div>
+            <div className="app-mark welcome-logo" aria-hidden="true" />
             <h1>What can I help with?</h1>
+            <Credit />
             <div className="prompt-grid">
               {suggestedPrompts.map((prompt) => (
                 <button key={prompt.title} onClick={() => sendMessage(prompt.text)}>
@@ -771,7 +824,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
           <div className="messages">
             {messages.map((message) => (
               <div className={`message ${message.role}`} key={message.id}>
-                {message.role === "assistant" && <div className="message-avatar">O</div>}
+                {message.role === "assistant" && <div className="app-mark reply-logo" role="img" aria-label={appName} />}
                 <div className="message-content">
                   {message.attachments?.length ? (
                     <div className="message-attachments">
@@ -850,7 +903,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
                   sendMessage();
                 }
               }}
-              placeholder={active?.temporary ? "Message temporary chat" : "Message OpenChat"}
+              placeholder={active?.temporary ? "Message temporary chat" : "Message New GPT"}
               rows={1}
             />
             <div className="composer-tools">
@@ -865,12 +918,12 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
                 : <button className="mic-button" aria-label="Send message" onClick={() => void sendMessage()} disabled={uploading || (!input.trim() && !attachments.length)}><Icon name="send" size={18} /></button>}
             </div>
           </div>
-          <p className="disclaimer">{active?.temporary ? "Temporary chat isn’t saved to your account. Usage totals may still be recorded." : "OpenChat can make mistakes. Check important info."}</p>
+          <p className="disclaimer">{active?.temporary ? "Temporary chat isn’t saved to your account. Usage totals may still be recorded." : "New GPT can make mistakes. Check important info."}</p>
         </div>
       </section>
       {settingsOpen && (
         <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setSettingsOpen(false)}>
-          <section className="settings-modal" role="dialog" aria-modal="true" aria-label="OpenChat settings">
+          <section className="settings-modal" role="dialog" aria-modal="true" aria-label="New GPT settings">
             <div className="settings-head">
               <div>
                 <h2>Settings</h2>
@@ -943,6 +996,11 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
             <div className="settings-section usage-section">
               <h3>Usage this month</h3>
               <p>{usage.requests} requests · {(usage.promptTokens + usage.completionTokens).toLocaleString()} tokens</p>
+            </div>
+            <div className="settings-section about-app">
+              <h3>About {appName}</h3>
+              <Credit />
+              <AppLinks fromChat />
             </div>
             <div className="settings-actions">
               <button className="logout-button" onClick={logout}>Log out</button>

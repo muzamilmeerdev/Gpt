@@ -42,21 +42,6 @@
   font-weight: 700;
   letter-spacing: -.04em;
 }
-.lake-logo {
-  display: inline-block;
-  width: 33px;
-  height: 33px;
-  background: var(--ink);
-  border-radius: 50% 50% 50% 12%;
-  position: relative;
-}
-.lake-logo::after {
-  content: "";
-  position: absolute;
-  inset: 8px;
-  border: 3px solid #e0efe8;
-  border-radius: 50%;
-}
 .lake-title, .maker h1, .maker h2 {
   font: 400 clamp(46px, 5.1vw, 82px)/.99 Georgia, "Times New Roman", serif;
   letter-spacing: -.057em;
@@ -123,7 +108,6 @@
   .lake-intro { max-width: 560px; border-radius: 18px; grid-template-rows: auto 88px auto; }
   .lake-copy { padding: 22px 24px 0; }
   .lake-copy h1 { font-size: 18px; }
-  .lake-logo { width: 28px; height: 28px; }
   .lake-title { margin: 16px 0 9px; font-size: 36px; }
   .lake-summary { font-size: 14px; line-height: 1.45; max-width: 35ch; }
   .lake-credit { font-size: 12px; padding: 32px 24px 14px; }
