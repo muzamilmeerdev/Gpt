@@ -12,29 +12,67 @@
   padding: clamp(12px, 2vw, 32px);
   gap: 18px;
 }
-.lake-intro {
+.login-intro {
+  --inset: clamp(22px, 2.6vw, 48px);
   width: 100%;
   position: relative;
-  display: grid;
-  grid-template-rows: auto minmax(158px, 1fr) auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: var(--inset);
   isolation: isolate;
-  background: #e0efe8;
+  color: #f5fffe;
+  background: #071923;
   border-radius: 24px;
   overflow: hidden;
 }
-.lake-intro::before, .maker-art {
-  background: #e0efe8 url("/lake.svg") center bottom / cover no-repeat;
+.intro-screen, .intro-screen::before, .intro-screen::after {
+  position: absolute;
+  inset: 0;
 }
-.lake-intro::before {
-  content: "";
-  grid-area: 2 / 1 / 4;
-  margin-top: -24px;
+.intro-screen {
   z-index: -1;
-  background-position: center 63%;
-  mask-image: linear-gradient(transparent, black 29%);
+  container-type: size;
 }
-.lake-copy { grid-area: 1 / 1; padding: clamp(28px, 4vw, 72px); padding-bottom: 0; }
-.lake-copy h1, .maker-brand {
+.intro-screen::before {
+  content: "";
+  background: url("/ai-hologram.webp") center / cover;
+  filter: blur(32px) brightness(.55);
+  transform: scale(1.12);
+}
+.intro-screen video, .intro-screen:empty::before {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100%, 69cqh);
+  height: 100%;
+  object-fit: cover;
+  object-position: center 42%;
+  background: url("/ai-hologram.webp") center 42% / cover;
+  filter: none;
+  mask-image: linear-gradient(90deg, transparent, black 12%, black 88%, transparent);
+}
+.intro-screen::after {
+  content: "";
+  background: linear-gradient(#03121cef, transparent 23%, transparent 73%, #03121cf7);
+}
+.intro-playback {
+  position: absolute;
+  top: var(--inset);
+  right: var(--inset);
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #06182099;
+  border: 1px solid #d0ffff61;
+}
+.intro-playback:hover { background: #154856; }
+.login-intro :focus-visible { outline: 2px solid #88f6ff; outline-offset: 4px; }
+.intro-question { display: none; }
+.login-intro h1, .maker-brand {
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -42,27 +80,30 @@
   font-weight: 700;
   letter-spacing: -.04em;
 }
-.lake-title, .maker h1, .maker h2 {
+.intro-question, .maker h1, .maker h2 {
   font: 400 clamp(46px, 5.1vw, 82px)/.99 Georgia, "Times New Roman", serif;
   letter-spacing: -.057em;
 }
-.lake-title { margin: clamp(30px, 5vh, 76px) 0 16px; }
-.lake-summary, .maker-bio p:last-child, .maker-project > div:last-child > p {
+.maker-art { background: #e0efe8 url("/lake.svg") center bottom / cover no-repeat; }
+.maker-bio p:last-child, .maker-project > div:last-child > p {
   font-size: clamp(16px, 1.2vw, 19px);
   line-height: 1.62;
   color: var(--tone);
   max-width: 45ch;
 }
-.lake-credit {
-  grid-area: 3 / 1;
-  background: linear-gradient(transparent, #0d343fdd);
-  color: #fff;
-  padding: 48px clamp(28px, 4vw, 72px) 28px;
+.login-intro footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 18px;
+  width: 100%;
+  text-shadow: 0 1px 3px #041621;
   font-size: 14px;
   line-height: 1.65;
 }
-.lake-credit a, .maker a:not(.maker-brand) { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
-.lake-credit a:hover, .maker a:hover { text-decoration-thickness: 2px; }
+.login-intro footer > a { white-space: nowrap; color: #c6e5e8; font-size: 12px; }
+.login-intro a, .maker a:not(.maker-brand) { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.login-intro a:hover, .maker a:hover { text-decoration-thickness: 2px; }
 .openchat-home .auth-card {
   align-self: center;
   color: var(--ink);
@@ -122,13 +163,20 @@
 @media (max-width: 800px) {
   .auth-page.openchat-home, .maker-hero, .maker-project { grid-template-columns: minmax(0, 1fr); }
   .auth-page.openchat-home { align-content: start; gap: 0; }
-  .lake-intro { max-width: 560px; border-radius: 18px; grid-template-rows: auto 88px auto; }
-  .lake-copy { padding: 22px 24px 0; }
-  .lake-copy h1 { font-size: 18px; }
-  .lake-title { margin: 16px 0 9px; font-size: 36px; }
-  .lake-summary { font-size: 14px; line-height: 1.45; max-width: 35ch; }
-  .lake-credit { font-size: 12px; padding: 32px 24px 14px; }
-  .lake-intro::before { margin-top: -8px; background-position: center 67%; }
+  .login-intro {
+    --inset: clamp(16px, 4vw, 24px);
+    max-width: 560px;
+    min-height: clamp(224px, 57vw, 280px);
+    border-radius: 18px;
+  }
+  .intro-screen video, .intro-screen:empty::before { left: 73%; width: 72cqh; }
+  .intro-screen::after {
+    background: linear-gradient(90deg, #051a25ed, #051a25ae 36%, transparent 68%),
+      linear-gradient(transparent 68%, #03121cf7);
+  }
+  .intro-question { display: block; font-size: clamp(23px, 6.6vw, 36px); line-height: 1.08; }
+  .login-intro footer { font-size: 12px; gap: 6px; }
+  .intro-playback { width: 38px; height: 38px; }
   .openchat-home .auth-card { padding: 20px 12px; }
   .openchat-home h2 { font-size: 26px; }
   .openchat-home .auth-card > p { margin-bottom: 18px; }

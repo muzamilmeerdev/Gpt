@@ -5,8 +5,7 @@
   aspect-ratio: 1;
   background: url("/icon.svg") center / contain no-repeat;
 }
-.lake-copy h1, .maker-brand { font-size: 23px; letter-spacing: -.055em; }
-.lake-credit { text-shadow: 0 1px 2px #103d42; }
+.login-intro h1, .maker-brand { font-size: 23px; letter-spacing: -.055em; }
 .creator-credit { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .creator-credit a { font-weight: 600; color: var(--text); }
 .creator-credit a:hover, .app-links a:hover, .app-links button:hover { text-decoration: underline; text-underline-offset: 4px; }
@@ -112,9 +111,9 @@
   .history-more { opacity: 1; }
 }
 @media (max-width: 580px) {
-  .lake-copy h1, .maker-brand { font-size: 20px; }
-  .lake-copy .app-mark, .maker-brand .app-mark { width: 31px; }
-  .lake-place { display: none; }
+  .login-intro h1, .maker-brand { font-size: 20px; }
+  .login-intro .app-mark, .maker-brand .app-mark { width: 31px; }
+  .intro-place { display: none; }
   .openchat-home .app-links { margin-top: 10px; padding-top: 10px; }
   .app-links { gap: 2px 9px; }
   .app-links .install-action { padding-inline: 9px; }
