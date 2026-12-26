@@ -36,8 +36,11 @@ export function searchAnswer(message?: SearchMessage) {
 
   // Groq sometimes returns internal browser line citations. Keep readable links
   // in the stored Markdown so they survive a reload, copy and regeneration.
-  const answer = content.replace(/\s*[〖【]\d+†L\d+(?:-L?\d+)?[〗】]/gu, "").trim();
-  if (/\]\(https?:\/\/[^\s)]+\)/i.test(answer)) return answer;
+  const answer = content
+    .replace(/[ \t]*[〖【]\d+†L\d+(?:-L?\d+)?[〗】]/gu, "")
+    .replace(/\[([^\]\n]+)\]\(<?https?:\/\/(?:www\.)?exa\.ai\/search\/?\?[^)\n]*\)/gi, "$1")
+    .trim();
+  if (/\]\(<?https?:\/\/[^\s)]+\)/i.test(answer)) return answer;
 
   const pages = new Map<string, string>();
   function addPage(raw?: string) {
@@ -45,6 +48,8 @@ export function searchAnswer(message?: SearchMessage) {
     const url = new URL(raw);
     if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) return;
     const domain = url.hostname.replace(/^www\./, "");
+    // Exa returns its own query page alongside the actual source pages.
+    if (domain === "exa.ai" && /^\/search\/?$/.test(url.pathname)) return;
     if (!pages.has(domain)) pages.set(domain, url.href);
   }
   for (const tool of message?.executed_tools ?? []) {

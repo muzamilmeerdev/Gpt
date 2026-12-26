@@ -32,3 +32,16 @@ test("empty responses fail clearly and missing citations are flagged", () => {
   assert.throws(() => searchAnswer({ content: "" }), /no answer/);
   assert.match(searchAnswer({ content: "No matches" }), /No source links/);
 });
+
+test("a provider search page never appears as a source or hides the official result", () => {
+  const query = "https://exa.ai/search?q=site%3Apython.org+release";
+  const answer = searchAnswer({
+    content: "See [release notes](" + query + ").",
+    executed_tools: [
+      { browser_results: [{ url: query }, { url: "https://www.python.org/downloads/" }] },
+      { output: "Search (" + query + ")" },
+    ],
+  });
+  assert.match(answer, /python\.org\/downloads/);
+  assert.doesNotMatch(answer, /exa\.ai|site%3A/);
+});
