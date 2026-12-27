@@ -10,10 +10,18 @@ const nextConfig: NextConfig = {
     return [{ source: "/new-gpt.png", destination: "/zilmivo-ai.png", permanent: true }];
   },
   async headers() {
-    return ["/api/:path*", "/reset-password"].map((source) => ({
+    const privatePages = ["/api/:path*", "/reset-password"].map((source) => ({
       source,
       headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
     }));
+    return [...privatePages, {
+      source: "/zilmivo-screen-1.0.apk",
+      headers: [
+        { key: "Content-Type", value: "application/vnd.android.package-archive" },
+        { key: "Content-Disposition", value: 'attachment; filename="zilmivo-screen-1.0.apk"' },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+      ],
+    }];
   },
   cacheComponents: true,
   partialPrefetching: true,

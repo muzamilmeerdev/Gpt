@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test --test-isolation=none tests/attachment-validation.test.mjs tests/ai-models.test.mjs tests/google-auth.test.mjs tests/web-search.test.mjs tests/live-guide.test.mjs"
+    "test": "node --test --test-isolation=none tests/attachment-validation.test.mjs tests/ai-models.test.mjs tests/google-auth.test.mjs tests/web-search.test.mjs tests/live-guide.test.mjs tests/android-screen.test.mjs"
   },
   "dependencies": {
     "@vercel/oidc": "^6.0.8",

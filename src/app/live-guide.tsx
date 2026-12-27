@@ -4,6 +4,7 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react"
 import { AUTO_DURATION, AUTO_LIMIT, SAMPLE_HEIGHT, SAMPLE_WIDTH, ScreenMonitor } from "@/lib/screen-monitor";
 import { languages, LIVE_FRAME_LIMIT, type Language, type LiveStep } from "@/lib/live-guide";
 import { speechRecognition, type Recognition } from "./speech";
+import { connectPhone, type PhoneSession } from "@/lib/android-screen";
 
 export function ScreenIcon() {
   return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -12,7 +13,7 @@ export function ScreenIcon() {
 }
 
 // Draw only pixels from the selected source. No tab names, original file metadata or audio.
-function drawFrame(canvas: HTMLCanvasElement, source: HTMLVideoElement | ImageBitmap) {
+function drawFrame(canvas: HTMLCanvasElement, source: HTMLVideoElement | HTMLCanvasElement | ImageBitmap) {
   const w = source instanceof HTMLVideoElement ? source.videoWidth : source.width;
   const h = source instanceof HTMLVideoElement ? source.videoHeight : source.height;
   if (!w || !h) throw new Error("Wait for the preview to appear, then try again.");
@@ -48,6 +49,8 @@ async function encodeFrame(canvas: HTMLCanvasElement) {
 export function LiveGuide({ onDismiss }: { onDismiss: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const video = useRef<HTMLVideoElement>(null);
+  const phonePreview = useRef<HTMLCanvasElement>(null);
+  const phone = useRef<PhoneSession | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const stream = useRef<MediaStream | null>(null);
@@ -58,7 +61,10 @@ export function LiveGuide({ onDismiss }: { onDismiss: () => void }) {
   const session = useRef(0);
   const microphone = useRef<Recognition | null>(null);
   const voice = useRef<SpeechSynthesisUtterance | null>(null);
-  const [source, setSource] = useState<"screen" | "image" | null>(null);
+  const [source, setSource] = useState<"screen" | "android" | "image" | null>(null);
+  const [androidSetup, setAndroidSetup] = useState(false);
+  const [pairCode, setPairCode] = useState("");
+  const sharing = source === "screen" || source === "android";
   const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [auto, setAuto] = useState(false);
@@ -85,6 +91,8 @@ export function LiveGuide({ onDismiss }: { onDismiss: () => void }) {
     monitor.current = new ScreenMonitor();
     autoRequest.current = false;
     autoUntil.current = 0;
+    phone.current?.stop();
+    phone.current = null;
     const mic = microphone.current;
     microphone.current = null;
     mic?.abort();
@@ -99,6 +107,8 @@ export function LiveGuide({ onDismiss }: { onDismiss: () => void }) {
   const reset = useCallback(() => {
     release();
     setSource(null);
+    setAndroidSetup(false);
+    setPairCode("");
     setAuto(false);
     setRemaining(AUTO_LIMIT);
     setAutoStatus("");
@@ -125,6 +135,31 @@ export function LiveGuide({ onDismiss }: { onDismiss: () => void }) {
       panel.close();
     };
   }, [release, reset]);
+
+  function pairAndroid() {
+    if (choosing || source || phone.current || pairCode.length !== 8) return;
+    const id = session.current;
+    setError("");
+    setChoosing(true);
+    setPairCode("");
+    phone.current = connectPhone(pairCode, phonePreview.current!, () => {
+      if (id !== session.current) return;
+      setChoosing(false);
+      setSource("android");
+      setAndroidSetup(false);
+    }, reason => {
+      if (id !== session.current) return;
+      reset();
+      setAndroidSetup(true);
+      setError(reason);
+    });
+  }
+
+  function preview() {
+    if (source === "android") return phone.current?.fresh() ? phonePreview.current : null;
+    const track = stream.current?.getVideoTracks()[0];
+    return track && !track.muted && track.readyState === "live" && video.current && video.current.readyState >= 2 ? video.current : null;
+  }
 
   async function share() {
     if (!canShare || choosing || stream.current) return;
@@ -256,14 +291,14 @@ export function LiveGuide({ onDismiss }: { onDismiss: () => void }) {
     try {
       const snapshot = canvas.current!;
       let baseline: Uint8ClampedArray | undefined;
-      if (source === "screen") {
-        const track = stream.current?.getVideoTracks()[0];
-        if (!track || track.muted || track.readyState !== "live" || video.current!.readyState < 2) {
+      if (sharing) {
+        const current = preview();
+        if (!current) {
           throw new Error("Preview paused. Return to the shared window and try again.");
         }
-        // Compare video with video. Resizing the encoded canvas can look like a new scene.
-        baseline = sample(video.current!);
-        setRatio(drawFrame(snapshot, video.current!));
+        // Use the same source for change detection and the baseline.
+        baseline = sample(current);
+        setRatio(drawFrame(snapshot, current));
       }
       setShowFrame(source === "image");
       const frame = await encodeFrame(snapshot);
@@ -303,20 +338,20 @@ export function LiveGuide({ onDismiss }: { onDismiss: () => void }) {
   }
 
   const checkScreen = useEffectEvent(() => {
-    if (!auto || source !== "screen" || !stream.current) return;
+    if (!auto || !sharing) return;
     if (Date.now() >= autoUntil.current) {
       setAuto(false);
       setAutoStatus("Auto guide paused after 5 minutes. Turn it on again to continue.");
       return;
     }
     if (!context.count || pending.current || listening || speaking || question.trim() || showFrame) return;
-    const track = stream.current.getVideoTracks()[0];
-    if (!track || track.muted || track.readyState !== "live" || !video.current || video.current.readyState < 2) {
+    const current = preview();
+    if (!current) {
       setAutoStatus("Preview paused. Waiting for the shared screen.");
       return;
     }
     try {
-      const state = monitor.current.check(sample(video.current), Date.now());
+      const state = monitor.current.check(sample(current), Date.now());
       setAutoStatus(state === "waiting" ? "Screen changed. Waiting for the next check." : "");
       if (state === "ready") void ask(true, true);
     } catch {
@@ -338,7 +373,7 @@ export function LiveGuide({ onDismiss }: { onDismiss: () => void }) {
         <span className="app-mark" aria-hidden="true" />
         <h2 id="live-title">Zilmivo Live</h2>
         {source && <button className="live-stop" onClick={reset}>
-          {source === "screen" ? "Stop sharing" : "Clear session"}
+          {sharing ? "Stop sharing" : "Clear session"}
         </button>}
         <button className="icon-button" aria-label="Close Zilmivo Live" onClick={onDismiss}>×</button>
       </header>
@@ -361,6 +396,7 @@ export function LiveGuide({ onDismiss }: { onDismiss: () => void }) {
             </div>}
             <video ref={video} hidden={source !== "screen" || showFrame} autoPlay muted playsInline
               disablePictureInPicture disableRemotePlayback aria-label="Local screen preview" />
+            <canvas className="phone-preview" ref={phonePreview} hidden={source !== "android" || showFrame} aria-label="Live Android screen" />
             <div className="live-still" hidden={!source || !showFrame} style={{ width: `min(100%, ${ratio * 100}cqh)` }}>
               <canvas ref={canvas} aria-label="Selected frame" />
               {step?.target && <span aria-hidden="true" className="live-pin"
@@ -368,8 +404,8 @@ export function LiveGuide({ onDismiss }: { onDismiss: () => void }) {
             </div>
           </div>
           {source && <div className="live-toolbar">
-            <span className={source === "screen" && !showFrame ? "live-badge" : ""}>{source === "image" ? "Screenshot" : showFrame ? "Last frame" : "Live preview"}</span>
-            {source === "screen" && (step || showFrame) &&
+            <span className={sharing && !showFrame ? "live-badge" : ""}>{source === "image" ? "Screenshot" : showFrame ? "Last frame" : source === "android" ? "Android" : "Live preview"}</span>
+            {sharing && (step || showFrame) &&
               <button onClick={() => setShowFrame(!showFrame)}>{showFrame ? "Live view" : step?.target ? "Show marker" : "Last frame"}</button>}
             {source === "image" && <button disabled={busy || choosing} onClick={() => picker.current?.click()}>Replace</button>}
             <button onClick={() => setEnlarged(!enlarged)}>{enlarged ? "Back" : "Enlarge"}</button>
@@ -378,18 +414,35 @@ export function LiveGuide({ onDismiss }: { onDismiss: () => void }) {
 
         {!source ? (
           <section className="live-intro">
-            <h3>Get help with what you see</h3>
-            <p>Share a tab or window and ask how to do something. Turn on Auto guide for the next step as your screen changes.</p>
-            <div className="live-choices">
-              {canShare && <button className="live-primary" disabled={choosing} onClick={() => void share()}>
-                <ScreenIcon />{choosing ? "Opening…" : "Share screen"}
-              </button>}
-              <button className={canShare ? "live-secondary" : "live-primary"} disabled={choosing}
-                onClick={() => picker.current?.click()}>Choose screenshot</button>
-              {!canShare && <p>This browser can’t share a live screen. Choose a screenshot and replace it after each step.</p>}
-            </div>
-            <p className="live-note">Preview starts on this device. Questions and Auto guide send individual images and context to Groq. Share a single tab and hide sensitive details first.</p>
+            {androidSetup ? <>
+              <h3>Share your Android screen</h3>
+              <ol className="phone-steps">
+                <li>Install <a download href="/zilmivo-screen-1.0.apk">Zilmivo Screen APK</a> once on this phone. Android 10 or newer.</li>
+                <li><a href="intent://screen/#Intent;scheme=zilmivo;package=app.zilmivo.screen;end">Open Zilmivo Screen</a>, tap <strong>Choose screen</strong> and allow sharing. Pick just one app if possible.</li>
+                <li>Return here on the same phone. Enter the code shown in the app and allow Chrome’s local access if asked.</li>
+              </ol>
+              <form className="phone-pair" onSubmit={event => { event.preventDefault(); pairAndroid(); }}>
+                <input aria-label="8-digit pairing code" autoComplete="off" type="text" inputMode="numeric" placeholder="8-digit code"
+                  value={pairCode} disabled={choosing} maxLength={9} onChange={event => setPairCode(event.target.value.replace(/\D/g, "").slice(0, 8))} />
+                {choosing ? <button className="live-secondary" type="button" onClick={reset}>Cancel</button>
+                  : <button className="live-primary" type="submit" disabled={pairCode.length !== 8}>Connect</button>}
+              </form>
+              {choosing ? <p role="status">Waiting for a preview on this phone…</p> :
+                <button className="phone-back" onClick={reset}>← Back to sharing options</button>}
+            </> : <>
+              <h3>Get help with what you see</h3>
+              <p>{canShare ? "Share a tab or window and ask how to do something." : "On Android, connect the Zilmivo Screen app for live help. You can also choose a screenshot on any device."}</p>
+              <div className="live-choices">
+                {canShare && <button className="live-primary" disabled={choosing} onClick={() => void share()}>
+                  <ScreenIcon />{choosing ? "Opening…" : "Share screen"}
+                </button>}
+                <button className={canShare ? "live-secondary" : "live-primary"} disabled={choosing}
+                  onClick={() => { setError(""); setAndroidSetup(true); }}>Android screen</button>
+                <button className="live-secondary" disabled={choosing} onClick={() => picker.current?.click()}>Choose screenshot</button>
+              </div>
+            </>}
             {error && <p className="live-error" role="alert">{error}</p>}
+            <p className="live-note">Preview stays on this device. Questions and Auto guide send images and context to Groq. Hide private details first.</p>
           </section>
         ) : (
           <section className="live-guide">
@@ -400,7 +453,7 @@ export function LiveGuide({ onDismiss }: { onDismiss: () => void }) {
                 {Object.keys(languages).map(lang => <option key={lang}>{lang}</option>)}
               </select>
             </div>
-            {source === "screen" && <div className="live-auto">
+            {sharing && <div className="live-auto">
               <div>
                 <label><input type="checkbox" role="switch" checked={auto} onChange={toggleAuto} disabled={!auto && busy} />Auto guide</label>
                 {"speechSynthesis" in window && <label><input type="checkbox" checked={speakSteps} disabled={busy}
@@ -443,7 +496,8 @@ export function LiveGuide({ onDismiss }: { onDismiss: () => void }) {
                   <button className="live-primary" type="submit" disabled={!question.trim() || listening || choosing}>Ask →</button>}
               </div>
             </form>
-            <p className="live-note">{source === "screen" ? "Each check sends a fresh frame" : "Each request sends this screenshot"} and context to Groq. Hide sensitive details. Verify each step.</p>
+            {source === "android" && <p className="live-note">Keep Chrome and the other app visible in split screen. You can also stop sharing in Zilmivo Screen.</p>}
+            <p className="live-note">{sharing ? "Each check sends a fresh frame" : "Each request sends this screenshot"} and context to Groq. Hide sensitive details. Verify each step.</p>
           </section>
         )}
       </div>

@@ -1,0 +1,45 @@
+# Run with PowerShell 7 on Windows. Never copy the private signing directory to the website.
+param(
+    [string]$Sdk = "$env:LOCALAPPDATA\Android\Sdk",
+    [string]$Jdk = "C:\Program Files\Android\Android Studio\jbr"
+)
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+$root = Split-Path -Parent $PSScriptRoot
+$tools = Join-Path $Sdk 'build-tools\36.0.0'
+$platform = Join-Path $Sdk 'platforms\android-35\android.jar'
+$out = Join-Path $root ('build\screen-' + [guid]::NewGuid().ToString('N'))
+$private = Join-Path $root 'data\android-signing'
+$apk = Join-Path $root 'public\zilmivo-screen-1.0.apk'
+$key = Join-Path $private 'screen.p12'
+$pass = Join-Path $private 'screen.dpapi'
+$null = New-Item -ItemType Directory -Force -Path "$out\classes","$out\dex","$out\res\drawable-nodpi","$out\gen",$private
+Copy-Item -LiteralPath "$root\public\icon-192.png" -Destination "$out\res\drawable-nodpi\orb.png"
+Copy-Item -LiteralPath "$PSScriptRoot\res\drawable" -Destination "$out\res\drawable" -Recurse
+& "$tools\aapt2.exe" compile --dir "$out\res" -o "$out\res.zip"
+& "$tools\aapt2.exe" link -I $platform --manifest "$PSScriptRoot\AndroidManifest.xml" --java "$out\gen" -o "$out\base.apk" "$out\res.zip"
+$src = (Get-ChildItem "$PSScriptRoot\src\*.java").FullName
+& "$Jdk\bin\javac.exe" -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath "$tools\core-lambda-stubs.jar;$platform" -d "$out\classes" "$out\gen\app\zilmivo\screen\R.java" @src
+& "$Jdk\bin\jar.exe" --create --file "$out\app.jar" --no-manifest -C "$out\classes" .
+& "$Jdk\bin\java.exe" -cp "$tools\lib\d8.jar" com.android.tools.r8.D8 --min-api 29 --release --lib $platform --output "$out\dex" "$out\app.jar"
+$zip = [IO.Compression.ZipFile]::Open("$out\base.apk", [IO.Compression.ZipArchiveMode]::Update)
+try {
+    $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,"$out\dex\classes.dex","classes.dex")
+} finally { $zip.Dispose() }
+& "$tools\zipalign.exe" -p 4 "$out\base.apk" "$out\aligned.apk"
+try {
+    if (!(Test-Path -LiteralPath $pass) -and !(Test-Path -LiteralPath $key)) {
+        $password = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+        ConvertTo-SecureString $password -AsPlainText -Force | ConvertFrom-SecureString | Set-Content -LiteralPath $pass -NoNewline
+    }
+    $env:ZILMIVO_SIGN = [Net.NetworkCredential]::new('',(Get-Content -Raw -LiteralPath $pass | ConvertTo-SecureString)).Password
+    if (!(Test-Path -LiteralPath $key)) {
+        if (Test-Path -LiteralPath $apk) { throw 'Restore the original signing key to continue.' }
+        & "$Jdk\bin\keytool.exe" -genkeypair -alias screen -keyalg RSA -keysize 3072 -validity 11000 -dname "CN=Zilmivo Screen" -keystore $key -storetype PKCS12 -storepass:env ZILMIVO_SIGN
+    }
+    & "$Jdk\bin\java.exe" -jar "$tools\lib\apksigner.jar" sign --ks $key --ks-key-alias screen --ks-pass env:ZILMIVO_SIGN --out "$out\signed.apk" "$out\aligned.apk"
+} finally { $env:ZILMIVO_SIGN = $null }
+& "$Jdk\bin\java.exe" -jar "$tools\lib\apksigner.jar" verify --verbose --print-certs "$out\signed.apk"
+& "$tools\zipalign.exe" -c 4 "$out\signed.apk"
+Copy-Item -LiteralPath "$out\signed.apk" -Destination $apk -Force
+Get-FileHash -Algorithm SHA256 -LiteralPath $apk | Format-List

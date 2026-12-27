@@ -50,6 +50,13 @@ export default function Help() {
         <p>Check your connection first. Select the model name to open Settings and check the provider and model. Shared access has a usage limit. If you use a personal key, check its permissions and available credit with your provider. Keep keys out of chat messages.</p>
       </details>
       <h2>Working with chats</h2>
+      <section id="android">
+        <h2>Live screen sharing on Android</h2>
+        <p><a href="/zilmivo-screen-1.0.apk" download>Download Android app (APK)</a> · Zilmivo Screen 1.0 for Android 10 or later. This app comes directly from this website, outside Google Play. Only install it if you trust the source.</p>
+        <p>In Chrome on this phone, sign in to {appName} and choose <strong>Live → Android screen</strong>. The same option works in Desktop site mode. Open Zilmivo Screen, tap <strong>Choose screen</strong> and approve the Android prompt. Share only the app you need if Android offers a choice.</p>
+        <p>Read the 8-digit code in Zilmivo Screen. Return to this phone’s Chrome tab, enter the code within 2 minutes and tap <strong>Connect</strong>. Allow local access if Chrome asks. For continuous help, use split screen with Chrome and the shared app. Chrome may pause in the background. Check the preview before asking a question.</p>
+        <p>Use <strong>Stop sharing</strong> in Chrome, the Android app or its notification. If the connection fails, stop the old session in the app and start again. For a laptop, use <strong>Live → Share screen</strong> directly in the browser.</p>
+      </section>
       <details>
         <summary>How do I get help with my screen?</summary>
         <p>Sign in and select <strong>Live</strong> beside the message box. In Zilmivo Live, select <strong>Share screen</strong> and choose a tab or window. You can also use <strong>Choose screenshot</strong> on a phone or computer.</p>

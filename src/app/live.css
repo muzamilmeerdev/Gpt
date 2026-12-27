@@ -64,7 +64,15 @@
   background: radial-gradient(#9cb4ff1f 1px, transparent 1px) center / 16px 16px,
     radial-gradient(ellipse at 53% 52%, #273c6a, transparent 69%), linear-gradient(135deg, #0e1d31, #121225);
 }
-.live-stage video { width: 100%; height: 100%; object-fit: contain; background: #090f1d; }
+.live-stage video, .phone-preview { width: 100%; height: 100%; object-fit: contain; background: #090f1d; }
+.phone-steps { list-style: decimal; padding-inline-start: 20px; }
+.phone-steps li + li { margin-top: 12px; }
+.phone-steps li::marker { color: var(--accent); font-weight: 600; }
+.phone-steps a, .phone-back { color: var(--accent); font-weight: 600; text-underline-offset: 3px; text-decoration: underline; }
+.phone-back { align-self: flex-start; font-size: 14px; }
+.phone-pair { display: flex; gap: 8px; }
+.phone-pair input { width: 100%; min-width: 0; padding: 10px; border-radius: 12px; border: 1px solid var(--border); font-size: 16px; background: var(--composer); }
+.phone-pair input:focus { outline: 2px solid var(--accent); }
 .live-still { position: relative; }
 .live-still canvas { width: 100%; height: auto; display: block; }
 .live-pin {
