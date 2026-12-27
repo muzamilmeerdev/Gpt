@@ -15,6 +15,10 @@ export default function Privacy() {
       <h2>Messages and attachments</h2>
       <p>Regular conversations, extracted document text and attachment details are saved to your account. Uploaded files for regular chats use private storage. Files are processed when you attach them. Avoid sending confidential documents, passwords or other sensitive information.</p>
       <p>To generate replies, the app sends your prompt, relevant conversation history and supported attachment content to your selected AI provider. The shared GPT-OSS model runs on Groq. Other shared requests can pass through Vercel AI Gateway. Your provider’s data handling also applies.</p>
+      <h2>Zilmivo Live</h2>
+      <p>The preview stays on your device. Each time you ask a question or choose Next step, the app sends one current frame or selected screenshot, your question, language, initial goal and previous answer through our server to Groq. Hide passwords, codes, notifications and other private details first. Screen sharing excludes device audio. Optional dictation uses your browser’s speech service.</p>
+      <p>Auto guide is off by default. When you enable it and ask a question, the app checks for changes on your device and automatically sends a new frame with the same context to Groq when the view settles. This can happen while you work in another tab. It pauses after 5 minutes or 8 automatic checks. Switch it off to keep only the local preview.</p>
+      <p>Stop sharing, clear the session or close Live to clear its preview and guidance. This stops future captures. It cannot recall an image already sent. The app saves usage totals but keeps Live images and guidance out of chat history and file storage. Groq’s data handling applies.</p>
       <h2>Web search</h2>
       <p>When you select Web search, we send only your current question to the site’s shared Groq model, even if you normally use another provider. Groq can share search queries with its search provider. Your files and previous messages are excluded from that request. Leave out sensitive information. Regular chat history and temporary chat rules still apply.</p>
       <h2>Temporary chats and usage</h2>

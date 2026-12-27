@@ -51,6 +51,13 @@ export default function Help() {
       </details>
       <h2>Working with chats</h2>
       <details>
+        <summary>How do I get help with my screen?</summary>
+        <p>Sign in and select <strong>Live</strong> beside the message box. In Zilmivo Live, select <strong>Share screen</strong> and choose a tab or window. You can also use <strong>Choose screenshot</strong> on a phone or computer.</p>
+        <p>Hide sensitive details, choose a language and ask what you want to do. Try “Where do I change the font size?” Tap <strong>Ask</strong> to send one image. Check the suggested step and any marker on the preview. You make the clicks yourself.</p>
+        <p>For automatic help, turn on <strong>Auto guide</strong> and ask your first question. On a shared screen, the app checks for changes and sends a new frame when the view settles. Enable <strong>Speak steps</strong> to listen as you work. To review a suggested click, select <strong>Show marker</strong> and then <strong>Live view</strong> to resume.</p>
+        <p>You can also tap <strong>Next step</strong> manually. For screenshots, use <strong>Replace</strong> first. Dictation and reading aloud depend on your browser. Use <strong>Stop sharing</strong> or close Live to end the session.</p>
+      </details>
+      <details>
         <summary>How do I search the web?</summary>
         <p>Tap Web search next to the plus button and ask a complete question. Search uses the site’s shared Groq service for that message only. Leave files out and include the place or date you care about. Open the source links to check the details.</p>
       </details>

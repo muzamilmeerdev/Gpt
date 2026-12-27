@@ -6,6 +6,8 @@ import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
 import "highlight.js/styles/github.css";
 import { AppLinks, Credit } from "./app-tools";
+import { LiveGuide, ScreenIcon } from "./live-guide";
+import { speechRecognition, type Recognition } from "./speech";
 import { appName } from "@/lib/site";
 import { GROQ_MODEL } from "@/lib/ai-models";
 import { WEB_QUERY_LIMIT } from "@/lib/web-search";
@@ -29,16 +31,6 @@ type Conversation = {
 type User = { id: string; name: string; email: string };
 type Provider = "openai" | "anthropic" | "google" | "groq" | "custom";
 type UploadedAttachment = Attachment & { size: number };
-type RecognitionResult = { 0: { transcript: string } };
-type Recognition = {
-  lang: string;
-  interimResults: boolean;
-  onresult: ((event: { results: ArrayLike<RecognitionResult> }) => void) | null;
-  onerror: (() => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-};
 const noMessages: Message[] = [];
 
 const Icon = ({ name, size = 20 }: { name: string; size?: number }) => {
@@ -145,6 +137,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
   const [attachments, setAttachments] = useState<UploadedAttachment[]>([]);
   const [uploading, setUploading] = useState(false);
   const [voiceActive, setVoiceActive] = useState(false);
+  const [liveOpen, setLiveOpen] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -291,6 +284,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
           abortControllerRef.current?.abort();
           setConversations([]);
           setActiveId(null);
+          setLiveOpen(false);
           setWebSearch(false);
           setInput("");
           setAttachments([]);
@@ -743,8 +737,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
       recognitionRef.current?.stop();
       return;
     }
-    const browser = window as Window & { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
-    const SpeechRecognition = browser.SpeechRecognition || browser.webkitSpeechRecognition;
+    const SpeechRecognition = speechRecognition();
     if (!SpeechRecognition) {
       setSettingsError("Speech recognition is not supported in this browser. Try Chrome or Edge.");
       return;
@@ -1040,6 +1033,14 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
                   onClick={() => { setWebSearch(!webSearch); inputRef.current?.focus(); }}>
                   <Icon name="globe" size={17} />Web search
                 </button>}
+                {hostedProvider === "groq" && <button className="live-launch" title="Share screen with Zilmivo Live"
+                  aria-label="Zilmivo Live — Share screen" aria-haspopup="dialog" disabled={uploading || loading || voiceActive}
+                  onClick={() => {
+                    if (speaking) { window.speechSynthesis.cancel(); setSpeaking(false); }
+                    setLiveOpen(true);
+                  }}>
+                  <ScreenIcon /><span>Live</span>
+                </button>}
                 {uploading && <span className="uploading-label">Uploading…</span>}
               </div>
               <div>
@@ -1066,6 +1067,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
         </div>
         <p className="disclaimer">{active?.temporary ? "Temporary chats aren’t saved. Usage may still be recorded." : `${appName} can make mistakes. Check important info.`}</p>
       </section>
+      {liveOpen && <LiveGuide onDismiss={() => { setLiveOpen(false); void loadUsage(); }} />}
       {settingsOpen && (
         <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setSettingsOpen(false)}>
           <section className="settings-modal" role="dialog" aria-modal="true" aria-label={`${appName} settings`}>

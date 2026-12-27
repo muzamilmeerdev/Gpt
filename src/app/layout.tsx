@@ -5,6 +5,7 @@ import "./globals.css";
 import "./public.css";
 import "./brand.css";
 import "./chat.css";
+import "./live.css";
 
 export const viewport: Viewport = { themeColor: "#103d42", interactiveWidget: "resizes-content" };
 
