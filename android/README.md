@@ -1,6 +1,8 @@
 # Muzamil Mir’s Screen
 
-Install this APK over Zilmivo Screen using Android’s Update option. Older builds have no release checker. The chat APK checks the installed companion version locally. Android visitors opening Live → Android screen also see a one-time migration reminder.
+Install this APK over Zilmivo Screen using Android’s Update option. Versions through 3.1 have no release checker. Send users to [/android#update](https://muzamil-chat.vercel.app/android#update) on the sharing phone. No chat APK or login is required.
+
+On Android the website offers the update in Live → Android screen and on links from Enable in Chrome or Show on my devices, including before login. Browsers with earlier Screen reminder history can also see it on the home page. The browser cannot read the installed version. Not now defers the reminder for a day. Download update and Already updated hide reminders for that release in that browser. The direct link remains available. The chat APK checks the installed companion version locally.
 
 Starting with 3.2, the app checks the public release list on resume while idle. Successful automatic checks are spaced six hours apart. Not now defers the same release for a day. Check for updates bypasses the delay. Downloads require user action and Android confirms installation.
 

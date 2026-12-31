@@ -77,10 +77,15 @@
 .phone-back { align-self: flex-start; font-size: 14px; }
 .phone-pair { display: flex; gap: 8px; }
 .live-intro.phone-setup { gap: 12px; font-size: 14px; }
-.screen-update { border: none; max-height: 92dvh; line-height: 1.25; }
-.screen-update .app-mark { width: 42px; display: block; }
-.screen-update .primary-action { margin-top: 4px; }
-.screen-update .live-secondary { width: 100%; margin-top: 10px; }
+.screen-update { border: none; max-height: 92dvh; line-height: 1.25; padding: clamp(18px, 6vw, 28px); }
+.screen-release-row { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 14px; }
+.screen-update .app-mark { width: 40px; }
+.screen-update h2 { margin-top: 16px; text-wrap: balance; }
+.screen-update p { color: var(--text); }
+.screen-update a.primary-action { margin-top: 4px; text-decoration: none; min-height: 48px; text-align: center; }
+.screen-update-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; gap: 8px; }
+.screen-update-actions button { min-height: 44px; padding: 4px; font-size: 14px; font-weight: 600; }
+.screen-update-actions button:hover { text-decoration: underline; }
 .pair-divider { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--muted); }
 .pair-divider::before, .pair-divider::after { content: ""; height: 1px; flex: 1; background: var(--border); }
 .qr-scanner { display: grid; justify-items: center; gap: 12px; text-align: center; font-size: 14px; width: 100%; padding-inline: 12px; }

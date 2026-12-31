@@ -61,7 +61,8 @@ export default function Help() {
       </details>
       <section id="android">
         <h2>Live screen sharing on Android</h2>
-        <p>To update <strong>{screenName}</strong>, stop sharing, download the APK below and tap <strong>Update</strong> in Android. Keep the old app installed. Version {screenVersion} checks for future releases when opened and includes a <strong>Check for updates</strong> button.</p>
+        <p>Version 3.1 or earlier? <a href="/android#update">Open the Screen update</a> on the sharing phone. You can update without signing in or installing the chat app.</p>
+        <p>Stop sharing, download the APK and open it. Tap <strong>Update</strong> in Android. Keep the old app installed. Version {screenVersion} checks for future releases when opened and includes a <strong>Check for updates</strong> button.</p>
         <p><a href={screenApk} download>Download {screenName} {screenVersion} (Android APK, 24 MB)</a> · Android 10 or later. This app comes directly from this site, outside Google Play. Install the update on the phone you want to share.</p>
         <details open>
           <summary>How do I see my phone on a laptop or another phone?</summary>

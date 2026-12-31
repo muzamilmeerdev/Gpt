@@ -9,6 +9,7 @@ import { connectRemote } from "@/lib/remote-screen";
 import { discoverPhones, type ScreenDevice } from "@/lib/screen-devices";
 import { screenApk, screenName, screenVersion } from "@/lib/site";
 import { ScreenQrScanner } from "./screen-qr-scanner";
+import { ScreenUpdateNotice } from "./screen-update";
 
 export function ScreenIcon() {
   return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -16,32 +17,6 @@ export function ScreenIcon() {
   </svg>;
 }
 
-// Earlier sideloaded APKs cannot check for updates, and the browser has no version signal.
-// Offer the migration once on Android, before pairing or opening the camera.
-function ScreenUpdateNotice() {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (!/Android/i.test(navigator.userAgent)) return;
-    const key = "screen-migration-" + screenVersion;
-    const panel = dialog.current!;
-    try { if (localStorage.getItem(key)) return; } catch { /* Storage may be blocked. */ }
-    panel.showModal();
-    return () => panel.close();
-  }, []);
-  function dismiss() {
-    try { localStorage.setItem("screen-migration-" + screenVersion, "seen"); } catch { /* Optional. */ }
-    dialog.current?.close();
-  }
-  return <dialog className="tool-dialog screen-update" ref={dialog} aria-labelledby="screen-release"
-    onCancel={event => { event.preventDefault(); event.stopPropagation(); dismiss(); }}>
-    <span className="app-mark" aria-hidden="true" />
-    <h2 id="screen-release">{screenName} {screenVersion}</h2>
-    <p>Using an older version? Update on the sharing phone to get reminders for future versions.</p>
-    <p>Stop sharing first. Open the downloaded APK and tap <strong>Update</strong>. Keep the old app installed.</p>
-    <a href={screenApk} download className="primary-action" onClick={dismiss}>Download update · 24 MB</a>
-    <button type="button" className="live-secondary" onClick={dismiss}>Not now</button>
-  </dialog>;
-}
 // Draw only pixels from the selected source. No tab names, original file metadata or audio.
 function drawFrame(canvas: HTMLCanvasElement, source: HTMLVideoElement | HTMLCanvasElement | ImageBitmap) {
   const w = source instanceof HTMLVideoElement ? source.videoWidth : source.width;
@@ -511,13 +486,13 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
 
         {!source ? (
           <section className={androidSetup ? "live-intro phone-setup" : "live-intro"}>
+            {(deviceLink || androidSetup) && !voiceEnabled && !choosing && !scanning && <ScreenUpdateNotice entry="pairing" />}
             {deviceLink ? <DeviceList phone={deviceLink} select={() => {}} dismiss={onDismiss} /> : voiceEnabled ? <>
               <h3>Voice is ready</h3>
               <p>Switch to the app you want help with. Pull down the {screenName} notification and tap <strong>Ask</strong>. Close the notification shade and speak.</p>
               <p>You can leave Chrome in Recents. Tap <strong>Pause voice</strong> to stop listening or <strong>Stop sharing</strong> to end the session.</p>
               <button className="live-primary" onClick={onDismiss}>Done</button>
             </> : androidSetup ? <>
-              {!voiceLink && !choosing && !scanning && <ScreenUpdateNotice />}
               <h3>Android screen</h3>
               <div className="phone-modes" role="group" aria-label="Android connection">
                 {(["remote", "voice", "local"] as const).map(mode =>

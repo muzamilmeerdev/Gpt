@@ -2,6 +2,7 @@ import Link from "next/link";
 import { appName, author, chatApk, chatName, chatVersion, profilePath, publicMetadata, screenApk, screenName, screenVersion, siteUrl } from "@/lib/site";
 import { AppLinks, WebInstall } from "../app-tools";
 import { JsonLd } from "../json-ld";
+import { ScreenUpdateNotice } from "../screen-update";
 
 const description = `Download ${chatName} for AI chat and ${screenName} for Android screen sharing. Install or update both apps here.`;
 export const metadata = publicMetadata("/android", `Download ${chatName} and ${screenName} for Android`, description);
@@ -28,11 +29,12 @@ export default function Android() {
       <Link className="maker-brand" href="/"><span className="app-mark" aria-hidden="true"/>{appName}</Link>
       <Link href="/help">Help →</Link>
     </header>
+    <ScreenUpdateNotice entry="downloads" />
     <article>
       <header className="download-title">
         <p className="maker-label">Android 10 or later</p>
         <h1>Muzamil Mir’s Android apps</h1>
-        <p>Already have one of these apps? Download its latest APK below, open it and tap <strong>Update</strong>. Keep your existing app installed.</p>
+        <p>Already have the screen sharing app? <a href="#update">Update Screen</a> without signing in. Keep your existing app installed.</p>
       </header>
       <div className="app-downloads">
         {downloads.map((app, index) =>

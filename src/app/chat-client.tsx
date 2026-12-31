@@ -7,6 +7,7 @@ import rehypeHighlight from "rehype-highlight";
 import "highlight.js/styles/github.css";
 import { AppLinks, Credit } from "./app-tools";
 import { LiveGuide, ScreenIcon } from "./live-guide";
+import { ScreenUpdateNotice } from "./screen-update";
 import { parseDeviceLink, type ScreenDevice } from "@/lib/screen-devices";
 import { speechRecognition, type Recognition } from "./speech";
 import { appName, screenName } from "@/lib/site";
@@ -794,6 +795,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
   if (!user) {
     return (
       <main className="auth-page openchat-home">
+        {!authLoading && <ScreenUpdateNotice entry={deviceLink || voiceLink ? "pairing" : "home"} />}
         {children}
         <section className="auth-card" aria-labelledby="auth-heading" aria-busy={authLoading}>
           <h2 id="auth-heading">{authMode === "login" ? "Welcome back" : authMode === "signup" ? "Create your account" : "Reset your password"}</h2>
@@ -848,6 +850,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
 
   return (
     <main className={`chat-shell${loading ? " is-replying" : ""}`}>
+      {!authLoading && !liveOpen && <ScreenUpdateNotice entry="home" />}
       {sidebarOpen && <button className="sidebar-shade" aria-label="Dismiss sidebar" onClick={() => setSidebarOpen(false)} />}
       <aside inert={!sidebarOpen} className={`sidebar ${sidebarOpen ? "sidebar-open" : "sidebar-collapsed"}`}>
         <div className="sidebar-head">
