@@ -1,7 +1,17 @@
 import { randomBytes } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { discoverPhones, parseDeviceLink } from "../src/lib/screen-devices.ts";
+import { discoverPhones, parseDeviceLink, parseScreenQr } from "../src/lib/screen-devices.ts";
+
+test("Only Zilmivo Screen remote QR codes are accepted, including leading zeroes", () => {
+  assert.equal(parseScreenQr("ZILMIVO:SCREEN:1:01234567"), "01234567");
+  assert.equal(parseScreenQr("ZILMIVO:SCREEN:1:00000000"), "00000000");
+  for (const other of ["01234567", "https://example.org/ZILMIVO:SCREEN:1:01234567",
+    "ZILMIVO:VOICE:1:12345678", "ZILMIVO:SCREEN:2:01234567", "ZILMIVO:SCREEN:1:123456",
+    "ZILMIVO:SCREEN:1:123456789", "ZILMIVO:SCREEN:1:01234567\n", "ZILMIVO:SCREEN:1:1234 5678"]) {
+    assert.equal(parseScreenQr(other), null);
+  }
+});
 
 test("The device link carries just an 8-digit code and a display label", () => {
   assert.deepEqual(parseDeviceLink("#screen-device-01234567/Example%20Phone"), { pin:"01234567", name:"Example Phone" });

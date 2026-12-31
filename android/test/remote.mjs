@@ -2,6 +2,8 @@ import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import { createInterface } from "node:readline";
 import { createViewer } from "../../src/lib/remote-screen.ts";
+import { parseScreenQr } from "../../src/lib/screen-devices.ts";
+import jsQR from "jsqr";
 
 // Explicit network integration test with one synthetic payload, no device or screen access.
 const child = spawn(process.argv[2], ["-ea", "-cp", "build/bridge-test;build/screen-libs/*", "app.zilmivo.screen.RemoteTest"], {stdio:["pipe","pipe","inherit"]});
@@ -21,8 +23,13 @@ const timeout = setTimeout(()=>{child.kill(); socket?.close(); console.error("Ti
 createInterface({input:child.stdout}).on("line", async line=>{
   if(line==="ENDED"){ ended = true; return; }
   if(line.startsWith("MATCH ")){ number = line.substring(6); await compare();return; }
-  if(!line.startsWith("ROOM ")) return;
-  topic = "realtime:zilmivo-v2-"+line.substring(5);
+  if(!line.startsWith("QR ")) return;
+  const pixels = new Uint8ClampedArray(Buffer.from(line.substring(3), "base64"));
+  const width = Math.sqrt(pixels.length / 4);
+  const pin = parseScreenQr(jsQR(pixels, width, width, {inversionAttempts:"dontInvert"})?.data ?? "");
+  assert.ok(pin, "The web decoder must read the Android QR");
+  console.log("Decoded Android pairing QR.");
+  topic = "realtime:zilmivo-v2-"+pin;
   viewer = await createViewer(topic);
   socket = new WebSocket(process.env.SUPABASE_URL.replace("https:", "wss:") + "/realtime/v1/websocket?apikey=" + process.env.SUPABASE_ANON_KEY + "&vsn=1.0.0");
   socket.onopen = () => send("phx_join",{config:{broadcast:{ack:false,self:false},presence:{enabled:false},postgres_changes:[],private:false}});

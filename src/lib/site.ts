@@ -6,7 +6,8 @@ export const profilePath = "/muzamil-ahmad-mir";
 export const profileUrl = siteUrl + profilePath;
 export const github = "https://github.com/muzamilmeerdev";
 export const chatApk = "/zilmivo-ai-1.0.apk";
-export const screenApk = "/zilmivo-screen-3.0.apk";
+export const screenVersion = "3.1";
+export const screenApk = `/zilmivo-screen-${screenVersion}.apk`;
 export const nameArt = "/muzamil-ahmad-mir-3d.png";
 export const author = {
   "@type": "Person",

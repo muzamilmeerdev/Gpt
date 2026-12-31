@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { appName, author, chatApk, profilePath, publicMetadata, screenApk, siteUrl } from "@/lib/site";
+import { appName, author, chatApk, profilePath, publicMetadata, screenApk, screenVersion, siteUrl } from "@/lib/site";
 import { AppLinks, WebInstall } from "../app-tools";
 import { JsonLd } from "../json-ld";
 
@@ -9,8 +9,8 @@ export const metadata = publicMetadata("/android", "Download Zilmivo AI for Andr
 const downloads = [
   { name: appName, url: chatApk, version: "1.0", size: "513 KB", category: "ProductivityApplication",
     copy: "Ask about a PDF, get help with code and return to saved chats. This small app opens the same site using your phone’s browser." },
-  { name: "Zilmivo Screen", url: screenApk, version: "3.0", size: "24 MB", category: "UtilitiesApplication",
-    copy: "Show your Android screen on a laptop or another phone. You can also ask about an app by voice and hear an answer while you use it." },
+  { name: "Zilmivo Screen", url: screenApk, version: screenVersion, size: "24 MB", category: "UtilitiesApplication",
+    copy: "Show your Android screen on a laptop or another phone with a QR or 8-digit code. You can also ask about an app by voice." },
 ];
 
 export default function Android() {

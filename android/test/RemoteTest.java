@@ -8,7 +8,14 @@ public class RemoteTest {
                     System.getenv("SUPABASE_ANON_KEY"));
             for (int i=0; i<150 && b.code()==null; i++) Thread.sleep(100);
             if (b.code()==null) throw new Exception("Room did not open");
-            System.out.println("ROOM " + b.code());
+            // Exercise the actual Android pixels instead of passing the room number to the viewer.
+            PairingQr qr = new PairingQr(b.code(), 206);
+            byte[] rgba = new byte[qr.pixels.length * 4];
+            for (int i = 0; i < qr.pixels.length; i++) {
+                rgba[i*4] = rgba[i*4+1] = rgba[i*4+2] = (byte)qr.pixels[i];
+                rgba[i*4+3] = (byte)255;
+            }
+            System.out.println("QR " + java.util.Base64.getEncoder().encodeToString(rgba));
             for (int i=0; i<200 && b.match()==null; i++) Thread.sleep(100);
             if (b.match()==null || b.isPaired()) throw new Exception("Missing comparison or premature access");
             System.out.println("MATCH " + b.match());

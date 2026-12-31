@@ -75,6 +75,16 @@
 .phone-steps a, .phone-back { color: var(--accent); font-weight: 600; text-underline-offset: 3px; text-decoration: underline; }
 .phone-back { align-self: flex-start; font-size: 14px; }
 .phone-pair { display: flex; gap: 8px; }
+.live-intro.phone-setup { gap: 12px; font-size: 14px; }
+.pair-divider { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--muted); }
+.pair-divider::before, .pair-divider::after { content: ""; height: 1px; flex: 1; background: var(--border); }
+.qr-scanner { display: grid; justify-items: center; gap: 12px; text-align: center; font-size: 14px; width: 100%; padding-inline: 12px; }
+.qr-viewfinder { position: relative; width: min(86cqw, 72cqh, 360px); aspect-ratio: 1; }
+.qr-viewfinder video { object-fit: cover; display: block; border-radius: 18px; box-shadow: 0 8px 24px #02091b55; }
+.qr-viewfinder::after {
+  position: absolute; inset: 9%; content: ""; border-radius: 15px; pointer-events: none;
+  border: 2px solid #93ecff; box-shadow: 0 0 0 2px #0d214e55;
+}
 .device-list { display: grid; gap: 8px; padding: 14px 16px; border-radius: 16px; background: var(--wash); overflow-wrap: anywhere; }
 .device-list span { color: var(--muted); font-size: 14px; }
 .device-list .phone-back { justify-self: start; }
@@ -189,6 +199,8 @@
   .live-layout { display: flex; flex-direction: column; }
   .live-view { height: clamp(180px, 34dvh, 340px); }
   .live-view:has(.live-demo) { height: clamp(145px, 26dvh, 235px); }
+  .live-view:has(.qr-scanner) { height: clamp(255px, 43dvh, 380px); }
+  .live-view:has(.live-demo):has(+ .phone-setup) { display: none; }
   .live-dialog.expanded .live-layout { height: calc(100dvh - 62px); }
   .live-dialog.expanded .live-view { height: 100%; }
   .live-intro, .live-guide { padding: 18px 20px max(20px, env(safe-area-inset-bottom)); gap: 14px; }

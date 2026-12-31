@@ -1,5 +1,10 @@
 export type ScreenDevice = { pin: string; name: string };
 
+// Only accept the Android companion's remote pairing format. Never open scanned links.
+export function parseScreenQr(text: string): string | null {
+  return /^ZILMIVO:SCREEN:1:([0-9]{8})$/.exec(text)?.[1] ?? null;
+}
+
 function deviceName(name: string) {
   return name.replace(/[^\p{L}\p{N} ._()+-]/gu, "").trim().slice(0, 48) || "Android phone";
 }

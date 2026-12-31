@@ -15,6 +15,7 @@ public final class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private LinearLayout body;
     private TextView title, info, code, note;
+    private ImageView pairingQr;
     private Button action, copy, approve, voiceAction, locale, discover;
     private RadioGroup modes;
     private String selected = "voice", language = "Hindi";
@@ -102,6 +103,13 @@ public final class MainActivity extends Activity {
             }).show();
         });
         info = text(16, false, 0xffd6deed, 16);
+        pairingQr = new ImageView(this);
+        pairingQr.setContentDescription("Zilmivo Screen pairing QR. The same code is below.");
+        pairingQr.setVisibility(View.GONE);
+        LinearLayout.LayoutParams qrLayout = new LinearLayout.LayoutParams(-2, -2);
+        qrLayout.gravity = Gravity.CENTER_HORIZONTAL;
+        qrLayout.topMargin = dp(16);
+        body.addView(pairingQr, qrLayout);
         code = text(32, true, 0xffaadcff, 18);
         code.setLetterSpacing(.07f);
         copy = extra("Copy code");
@@ -208,6 +216,18 @@ public final class MainActivity extends Activity {
         } else ScreenService.message = "Sharing cancelled. Nothing was sent.";
     }
 
+    private void showPairingQr(String pin) {
+        if (pin == null) {
+            pairingQr.setImageDrawable(null);
+            pairingQr.setVisibility(View.GONE);
+            return;
+        }
+        int available = getResources().getDisplayMetrics().widthPixels - dp(56);
+        PairingQr qr = new PairingQr(pin, Math.min(dp(206), available));
+        pairingQr.setImageBitmap(Bitmap.createBitmap(qr.pixels, qr.size, qr.size, Bitmap.Config.ARGB_8888));
+        pairingQr.setVisibility(View.VISIBLE);
+    }
+
     private String previous;
     private final Runnable refresh = new Runnable() {
         public void run() {
@@ -224,7 +244,10 @@ public final class MainActivity extends Activity {
                 code.setVisibility(pin != null || check != null ? View.VISIBLE : View.GONE);
                 code.setText(check != null ? check : pin != null ? pin.substring(0,4) + " " + pin.substring(4) : "");
                 copy.setVisibility(pin != null && check == null ? View.VISIBLE : View.GONE);
-                discover.setVisibility(pin != null && check == null && session.remote() ? View.VISIBLE : View.GONE);
+                boolean waitingForViewer = pin != null && check == null && session.remote();
+                showPairingQr(waitingForViewer ? pin : null);
+                code.setGravity(waitingForViewer ? Gravity.CENTER : Gravity.START);
+                discover.setVisibility(waitingForViewer ? View.VISIBLE : View.GONE);
                 approve.setVisibility(check != null ? View.VISIBLE : View.GONE);
                 voiceAction.setVisibility(voice ? View.VISIBLE : View.GONE);
                 voiceAction.setText(pin != null ? "Enable in Chrome" : ScreenService.speaking ? "Pause voice" : "Ask by voice");
@@ -250,8 +273,8 @@ public final class MainActivity extends Activity {
                 } else if (session.remote()) {
                     title.setText(session.isPaired() ? "Sharing with " + session.match() : pin == null ? "Connecting…" : "Connect a viewer");
                     info.setText(session.isPaired() ? "The approved viewer can see the selected screen. You can now use another app."
-                        : "On the laptop or other phone, open Live → Android screen → Another device. Enter the code or tap Show on my devices here if both are signed into the same account.");
-                    note.setText(session.isPaired() ? "Sharing stops on lock, disconnect or after 10 minutes." : "Share this code only with the intended viewer. It expires after 2 minutes.");
+                        : "On the other device, open Live → Android screen → Another device. Tap Scan QR or enter the 8 digits.");
+                    note.setText(session.isPaired() ? "Sharing stops on lock, disconnect or after 10 minutes." : "Only show the QR or code to your intended viewer. Both expire after 2 minutes.");
                 } else if (pin != null) {
                     title.setText("Connect this phone");
                     info.setText("Return to Zilmivo Live in Chrome. Tap Android screen and enter this code within 2 minutes. Only enter it on muzamil-chat.vercel.app.");

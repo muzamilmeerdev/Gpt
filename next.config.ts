@@ -14,7 +14,7 @@ const nextConfig: NextConfig = {
       source,
       headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
     }));
-    const downloads = ["zilmivo-ai-1.0.apk", "zilmivo-screen-3.0.apk", "zilmivo-screen-2.0.apk", "zilmivo-screen-1.0.apk"].map(file => ({
+    const downloads = ["zilmivo-ai-1.0.apk", "zilmivo-screen-3.1.apk", "zilmivo-screen-3.0.apk", "zilmivo-screen-2.0.apk", "zilmivo-screen-1.0.apk"].map(file => ({
       source: "/" + file,
       headers: [
         { key: "Content-Type", value: "application/vnd.android.package-archive" },

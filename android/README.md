@@ -1,11 +1,11 @@
-# Zilmivo Screen 3.0
+# Zilmivo Screen 3.1
 
 Install the signed APK on the Android 10+ phone that will share its screen. Start each session from the app and approve Android's screen capture prompt. Choose one app where possible. Share the whole screen only if you need to switch between apps and can keep notifications and other private content out of view. Protected screens may appear blank.
 
 ## Modes
 
 - **Voice assistant**. Sign in to Zilmivo in Chrome first. Select a spoken language, tap Choose screen and allow notifications and the microphone. Tap Enable in Chrome → Enable voice. If needed, paste the code into Live → Android screen → Voice. Allow local access if Chrome asks. Leave Chrome and the companion in Recents. Open the desired app and tap Ask in the notification. Close the shade and speak. Pause voice stops listening. Each conversation pauses on silence, after three replies or after one minute.
-- **Another device**. On the viewer, sign in and open Live → Android screen → Another device. On the sharing phone choose Another device → Choose screen. To find the phone under My devices, sign in to the same account in Chrome, tap Show on my devices in the companion and confirm Show my phone in Chrome. Select the phone on the viewer. Alternatively, tap Copy code and give the 8 digits only to the intended viewer. Compare the fresh 6-digit number before approving on the sharing phone. Switch to the app being shared. This mode shares video only, without control, audio or AI analysis.
+- **Another device**. On the viewer, sign in and open Live → Android screen → Another device. On the sharing phone choose Another device → Choose screen and return to Zilmivo Screen. On the viewer, tap Scan QR and point the camera at the phone, or enter the 8 digits and tap Connect. Only show the code to the intended viewer. Compare the fresh 6-digit number before approving on the sharing phone. Switch to the app being shared. This mode shares video only, without control, audio or AI analysis.
 - **Chrome on this phone**. Copy the code into Live → Android screen → This phone in Chrome. Allow local access if prompted. Use split screen for Auto guide.
 
 Stop sharing from the app or its notification. Locking the phone, revoking projection, leaving the session unpaired for two minutes or reaching ten minutes ends capture. The viewer can save what is visible. Avoid sharing sensitive content.
@@ -16,7 +16,9 @@ The two same-phone modes use a loopback socket restricted to 127.0.0.1 and the e
 
 Remote viewing exchanges public keys over Supabase Realtime. The phone and browser derive separate session keys for previews and control messages and display a comparison number. The phone waits for explicit owner approval and a ready viewer. The approved peer receives a send-only WebRTC stream from the existing projection. Both peers use Google STUN for candidate discovery. Direct connections can expose IP addresses to the other peer. If direct video is unavailable, the encrypted JPEG preview continues at up to one frame per second. No TURN service is required for this fallback. No session image is written to chat history or file storage by the companion.
 
-Optional discovery announces the model and pairing code for up to 110 seconds from Chrome. The signed-in website obtains rotating account-specific encryption keys via /api/live/devices. The website never lists phones simply because the app is installed. Discovery and viewing require separate actions.
+The app uses Nayuki's QR Code generator to encode the temporary remote code locally as `ZILMIVO:SCREEN:1:<8 digits>`. The viewer uses jsQR to read the code locally. Camera frames are separate from the shared screen. The scanner closes on a match, cancellation, page hide or a 90-second timeout.
+
+Optional discovery announces the model and pairing code for up to 110 seconds from Chrome. Sign in to the same account on both devices, tap Show on my devices in the companion and confirm Show my phone in Chrome. Select the phone under My devices on the viewer. The signed-in website obtains rotating account-specific encryption keys via /api/live/devices. The website never lists phones simply because the app is installed. Discovery and viewing require separate actions.
 
 ## Build and test
 
@@ -31,9 +33,9 @@ if (!(Test-Path $json)) {
     Invoke-WebRequest 'https://repo.maven.apache.org/maven2/org/json/json/20250517/json-20250517.jar' -OutFile $json
 }
 if ((Get-FileHash $json).Hash -ne '3EA61B2A06E31EDF1C91134FE9106B0EBB16628BE169F3DB75BC7A2B06B45796') { throw 'JSON jar mismatch' }
-& "$bin\javac.exe" -encoding UTF-8 -cp 'build/screen-libs/*' -d build/bridge-test android/src/ScreenChannel.java android/src/LocalBridge.java android/src/RemoteBridge.java android/test/BridgeTest.java android/test/RemoteTest.java
+& "$bin\javac.exe" -encoding UTF-8 -cp 'build/screen-libs/*' -d build/bridge-test android/src/ScreenChannel.java android/src/LocalBridge.java android/src/RemoteBridge.java android/src/PairingQr.java android/test/BridgeTest.java android/test/RemoteTest.java
 & "$bin\java.exe" -ea -cp 'build/bridge-test;build/screen-libs/*' app.zilmivo.screen.BridgeTest
-# Optional Realtime integration with a synthetic payload and the project's Supabase publishable key
+# Optional QR and Realtime integration with a synthetic payload and the project's Supabase publishable key
 node --env-file=.env.local android/test/remote.mjs "$bin\java.exe"
 ```
 

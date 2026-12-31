@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { appName, author, chatApk, github, publicMetadata, screenApk } from "@/lib/site";
+import { appName, author, chatApk, github, publicMetadata, screenApk, screenVersion } from "@/lib/site";
 import { WebInstall } from "../app-tools";
 import { Guide } from "../guide";
 
@@ -61,14 +61,15 @@ export default function Help() {
       </details>
       <section id="android">
         <h2>Live screen sharing on Android</h2>
-        <p><a href={screenApk} download>Download Zilmivo Screen 3.0 (Android APK, 24 MB)</a> · Android 10 or later. This app comes directly from this site, outside Google Play. Install the update on the phone you want to share. Sign in to Zilmivo in Chrome first.</p>
+        <p><a href={screenApk} download>Download Zilmivo Screen {screenVersion} (Android APK, 24 MB)</a> · Android 10 or later. This app comes directly from this site, outside Google Play. Install the update on the phone you want to share.</p>
         <details open>
           <summary>How do I see my phone on a laptop or another phone?</summary>
-          <p>On the viewer, open <strong>Live → Android screen → Another device</strong>. The viewer only needs the website.</p>
+          <p>On the laptop or second phone, sign in to the website and open <strong>Live → Android screen → Another device</strong>.</p>
           <p>On the sharing phone, open Zilmivo Screen and tap <strong>Another device → Choose screen</strong>. Pick a single app where possible. Return to Zilmivo Screen after allowing Android to share.</p>
-          <p>For your own devices, sign in to the same account on both. Tap <strong>Show on my devices</strong> on the phone and confirm <strong>Show my phone</strong> in Chrome. Keep that tab open. On your other device, select the phone under <strong>My devices</strong>.</p>
-          <p>For a different account, or if your phone isn’t listed, tap <strong>Copy code</strong>. Give the 8 digits only to the intended viewer. Enter them on the viewing device and press <strong>Connect</strong> within two minutes.</p>
+          <p><strong>Scan QR</strong> on the website starts the viewer’s camera. Allow camera access and point it at the QR in Zilmivo Screen 3.1. The camera stops as soon as it reads the code.</p>
+          <p><strong>Enter a code</strong> if you prefer. Type the 8 digits on the website and press <strong>Connect</strong>. Both options expire after two minutes. Only share the code with the intended viewer.</p>
           <p>Return to Zilmivo Screen. Compare the 6 digits with the viewer and tap <strong>Numbers match · Allow viewer → Allow</strong> only if they match. Switch to the app you chose. A protected screen can appear black.</p>
+          <p>To find your own devices by name, sign in to the same account on both. Tap <strong>Show on my devices</strong> on the phone and confirm <strong>Show my phone</strong> in Chrome. Keep that tab open and select the phone under <strong>My devices</strong> on the viewer.</p>
           <p><strong>Live video</strong> means a direct connection is active. If you see <strong>Preview</strong>, check that both devices have a stable connection. Try the same Wi-Fi network and start a new session. Preview updates about once per second. Remote viewing shares no sound or control.</p>
         </details>
         <details open>
