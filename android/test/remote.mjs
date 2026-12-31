@@ -1,0 +1,48 @@
+import { spawn } from "node:child_process";
+import assert from "node:assert/strict";
+import { createInterface } from "node:readline";
+import { createViewer } from "../../src/lib/remote-screen.ts";
+
+// Explicit network integration test with one synthetic payload, no device or screen access.
+const child = spawn(process.argv[2], ["-ea", "-cp", "build/bridge-test;build/screen-libs/*", "app.zilmivo.screen.RemoteTest"], {stdio:["pipe","pipe","inherit"]});
+const errors = [];
+let viewer, socket, link, number, topic, nonce = 0;
+let ended = false;
+const send = (event, payload) => socket.send(JSON.stringify({topic,event,ref:String(++nonce),payload}));
+const broadcast = (event, payload) => send("broadcast", {type:"broadcast",event,payload});
+const compare = async () => {
+  if (!number || !link) return;
+  assert.equal(link.number, number);
+  console.log("Comparison matches. Testing explicit approval.");
+  broadcast("control", {packet:await link.seal("ready")});
+  child.stdin.end(number+"\n");
+};
+const timeout = setTimeout(()=>{child.kill(); socket?.close(); console.error("Timed out");process.exitCode=1},45000);
+createInterface({input:child.stdout}).on("line", async line=>{
+  if(line==="ENDED"){ ended = true; return; }
+  if(line.startsWith("MATCH ")){ number = line.substring(6); await compare();return; }
+  if(!line.startsWith("ROOM ")) return;
+  topic = "realtime:zilmivo-v2-"+line.substring(5);
+  viewer = await createViewer(topic);
+  socket = new WebSocket(process.env.SUPABASE_URL.replace("https:", "wss:") + "/realtime/v1/websocket?apikey=" + process.env.SUPABASE_ANON_KEY + "&vsn=1.0.0");
+  socket.onopen = () => send("phx_join",{config:{broadcast:{ack:false,self:false},presence:{enabled:false},postgres_changes:[],private:false}});
+  socket.onmessage = async msg => {
+    const p=JSON.parse(msg.data);
+    if(p.event==="phx_reply") return broadcast("knock",{key:viewer.publicKey});
+    if(p.payload.event==="hello"){
+      assert.equal(p.payload.payload.to,viewer.publicKey);
+      link = await viewer.exchange(p.payload.payload.key);
+      await compare();
+    }
+    if(p.payload.event==="screen"){
+      const packet=p.payload.payload.packet;
+      const value=new TextDecoder().decode(await link.open(packet));
+      if(value==="live"||value==="stop")return;
+      assert.ok(value.length === 172000 && value === "a".repeat(172000));
+      await assert.rejects(link.open(packet));
+      console.log("Synthetic preview received. Duplicate rejected.");
+      broadcast("control", {packet:await link.seal("stop")});
+    }
+  };
+});
+child.on("exit", code=>{clearTimeout(timeout);socket?.close();if(code!==0||!ended)errors.push("connection did not end cleanly");assert.deepEqual(errors,[]);console.log("Remote test passed")});

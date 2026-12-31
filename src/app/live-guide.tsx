@@ -4,7 +4,8 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react"
 import { AUTO_DURATION, AUTO_LIMIT, SAMPLE_HEIGHT, SAMPLE_WIDTH, ScreenMonitor } from "@/lib/screen-monitor";
 import { languages, LIVE_FRAME_LIMIT, type Language, type LiveStep } from "@/lib/live-guide";
 import { speechRecognition, type Recognition } from "./speech";
-import { connectPhone, type PhoneSession } from "@/lib/android-screen";
+import { connectPhone, enablePhoneVoice, type PhoneSession } from "@/lib/android-screen";
+import { connectRemote } from "@/lib/remote-screen";
 
 export function ScreenIcon() {
   return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -46,7 +47,7 @@ async function encodeFrame(canvas: HTMLCanvasElement) {
   throw new Error("Try a smaller screenshot or window.");
 }
 
-export function LiveGuide({ onDismiss }: { onDismiss: () => void }) {
+export function LiveGuide({ onDismiss, voiceLink = "" }: { onDismiss: () => void; voiceLink?: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const phonePreview = useRef<HTMLCanvasElement>(null);
@@ -62,8 +63,12 @@ export function LiveGuide({ onDismiss }: { onDismiss: () => void }) {
   const microphone = useRef<Recognition | null>(null);
   const voice = useRef<SpeechSynthesisUtterance | null>(null);
   const [source, setSource] = useState<"screen" | "android" | "image" | null>(null);
-  const [androidSetup, setAndroidSetup] = useState(false);
-  const [pairCode, setPairCode] = useState("");
+  const [androidSetup, setAndroidSetup] = useState(!!voiceLink);
+  const [phoneMode, setPhoneMode] = useState<"local" | "remote" | "voice">(voiceLink ? "voice" : "remote");
+  const [comparison, setComparison] = useState("");
+  const [voiceEnabled, setVoiceEnabled] = useState(false);
+  const [pairCode, setPairCode] = useState(voiceLink);
+  const viewing = source === "android" && phoneMode === "remote";
   const sharing = source === "screen" || source === "android";
   const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -108,6 +113,8 @@ export function LiveGuide({ onDismiss }: { onDismiss: () => void }) {
     release();
     setSource(null);
     setAndroidSetup(false);
+    setComparison("");
+    setVoiceEnabled(false);
     setPairCode("");
     setAuto(false);
     setRemaining(AUTO_LIMIT);
@@ -142,17 +149,31 @@ export function LiveGuide({ onDismiss }: { onDismiss: () => void }) {
     setError("");
     setChoosing(true);
     setPairCode("");
-    phone.current = connectPhone(pairCode, phonePreview.current!, () => {
+    const ready = () => {
       if (id !== session.current) return;
       setChoosing(false);
       setSource("android");
       setAndroidSetup(false);
-    }, reason => {
+      if (phoneMode === "remote") setEnlarged(true);
+    };
+    const fail = (reason: string) => {
       if (id !== session.current) return;
       reset();
       setAndroidSetup(true);
       setError(reason);
-    });
+    };
+    if (phoneMode === "voice") {
+      const request = new AbortController();
+      pending.current = request;
+      void enablePhoneVoice(pairCode, request.signal).then(() => {
+        if (id !== session.current) return;
+        pending.current = null;
+        setChoosing(false);
+        setVoiceEnabled(true);
+      }).catch(() => fail("Open Voice assistant in Zilmivo Screen on this phone. Check your code and allow local access."));
+    } else if (phoneMode === "remote") {
+      phone.current = connectRemote(pairCode, phonePreview.current!, setComparison, ready, fail);
+    } else phone.current = connectPhone(pairCode, phonePreview.current!, ready, fail);
   }
 
   function preview() {
@@ -373,7 +394,7 @@ export function LiveGuide({ onDismiss }: { onDismiss: () => void }) {
         <span className="app-mark" aria-hidden="true" />
         <h2 id="live-title">Zilmivo Live</h2>
         {source && <button className="live-stop" onClick={reset}>
-          {sharing ? "Stop sharing" : "Clear session"}
+          {viewing ? "Disconnect" : sharing ? "Stop sharing" : "Clear session"}
         </button>}
         <button className="icon-button" aria-label="Close Zilmivo Live" onClick={onDismiss}>×</button>
       </header>
@@ -414,20 +435,36 @@ export function LiveGuide({ onDismiss }: { onDismiss: () => void }) {
 
         {!source ? (
           <section className="live-intro">
-            {androidSetup ? <>
-              <h3>Share your Android screen</h3>
-              <ol className="phone-steps">
-                <li>Install <a download href="/zilmivo-screen-1.0.apk">Zilmivo Screen APK</a> once on this phone. Android 10 or newer.</li>
-                <li><a href="intent://screen/#Intent;scheme=zilmivo;package=app.zilmivo.screen;end">Open Zilmivo Screen</a>, tap <strong>Choose screen</strong> and allow sharing. Pick just one app if possible.</li>
-                <li>Return here on the same phone. Enter the code shown in the app and allow Chrome’s local access if asked.</li>
-              </ol>
+            {voiceEnabled ? <>
+              <h3>Voice is ready</h3>
+              <p>Switch to the app you want help with. Pull down the Zilmivo Screen notification and tap <strong>Ask</strong>. Close the notification shade and speak.</p>
+              <p>You can leave Chrome in Recents. Tap <strong>Pause voice</strong> to stop listening or <strong>Stop sharing</strong> to end the session.</p>
+              <button className="live-primary" onClick={onDismiss}>Done</button>
+            </> : androidSetup ? <>
+              <h3>Android screen</h3>
+              <div className="phone-modes" role="group" aria-label="Android connection">
+                {(["remote", "voice", "local"] as const).map(mode =>
+                  <button key={mode} disabled={choosing} aria-pressed={phoneMode === mode}
+                    onClick={() => { setPhoneMode(mode); setPairCode(""); setError(""); setComparison(""); }}>
+                    {mode === "remote" ? "Another device" : mode === "voice" ? "Voice" : "This phone"}
+                  </button>)}
+              </div>
+              {comparison ? <div className="phone-check" role="status">
+                <span>Compare on both devices</span><strong>{comparison}</strong>
+                Ask the phone owner to check this number and tap Allow only if it matches.
+              </div> : <>
+                <p className="phone-steps"><a download href="/zilmivo-screen-2.0.apk">Download Zilmivo Screen 2.0</a> on the sharing phone or <a href="intent://screen/#Intent;scheme=zilmivo;package=app.zilmivo.screen;end">open the app</a>.</p>
+                {phoneMode === "remote" ? <p>On the sharing phone, select <strong>Another device → Choose screen</strong>. Enter its 8-digit code here. The owner must approve before you can view.</p>
+                  : phoneMode === "voice" ? <p>Choose <strong>Voice assistant</strong> in the Android app. Enable a 10-minute voice session on this phone. Allow local access if prompted.</p>
+                  : <p>Select <strong>Chrome on this phone</strong> in the app. Choose a screen, copy the code and paste it here. Allow local access if asked.</p>}
+              </>}
               <form className="phone-pair" onSubmit={event => { event.preventDefault(); pairAndroid(); }}>
-                <input aria-label="8-digit pairing code" autoComplete="off" type="text" inputMode="numeric" placeholder="8-digit code"
+                <input hidden={!!comparison} aria-label="8-digit pairing code" autoComplete="off" type="text" inputMode="numeric" placeholder="8-digit code"
                   value={pairCode} disabled={choosing} maxLength={9} onChange={event => setPairCode(event.target.value.replace(/\D/g, "").slice(0, 8))} />
                 {choosing ? <button className="live-secondary" type="button" onClick={reset}>Cancel</button>
-                  : <button className="live-primary" type="submit" disabled={pairCode.length !== 8}>Connect</button>}
+                  : <button className="live-primary" type="submit" disabled={pairCode.length !== 8}>{phoneMode === "voice" ? "Enable voice" : "Connect"}</button>}
               </form>
-              {choosing ? <p role="status">Waiting for a preview on this phone…</p> :
+              {choosing ? !comparison && <p role="status">Waiting for Zilmivo Screen…</p> :
                 <button className="phone-back" onClick={reset}>← Back to sharing options</button>}
             </> : <>
               <h3>Get help with what you see</h3>
@@ -442,7 +479,13 @@ export function LiveGuide({ onDismiss }: { onDismiss: () => void }) {
               </div>
             </>}
             {error && <p className="live-error" role="alert">{error}</p>}
-            <p className="live-note">Preview stays on this device. Questions and Auto guide send images and context to Groq. Hide private details first.</p>
+            <p className="live-note">{voiceEnabled || (androidSetup && phoneMode === "voice") ? "When you ask, Android handles speech and Zilmivo sends a screen image and your words to Groq." : androidSetup && phoneMode === "remote" ? "Live view only. Encrypted previews travel via Supabase. Only connect with the owner’s consent." : "Questions and Auto guide send images and context to Groq. Hide sensitive details before sharing."}</p>
+          </section>
+        ) : viewing ? (
+          <section className="live-guide">
+            <h3>Viewing Android screen</h3>
+            <p>Connected to one phone. This preview refreshes about once per second. You can’t control the device.</p>
+            <p className="live-note">The owner can end sharing at any time. No images from this view are sent to the AI.</p>
           </section>
         ) : (
           <section className="live-guide">

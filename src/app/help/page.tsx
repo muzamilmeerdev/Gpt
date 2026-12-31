@@ -52,10 +52,23 @@ export default function Help() {
       <h2>Working with chats</h2>
       <section id="android">
         <h2>Live screen sharing on Android</h2>
-        <p><a href="/zilmivo-screen-1.0.apk" download>Download Android app (APK)</a> · Zilmivo Screen 1.0 for Android 10 or later. This app comes directly from this website, outside Google Play. Only install it if you trust the source.</p>
-        <p>In Chrome on this phone, sign in to {appName} and choose <strong>Live → Android screen</strong>. The same option works in Desktop site mode. Open Zilmivo Screen, tap <strong>Choose screen</strong> and approve the Android prompt. Share only the app you need if Android offers a choice.</p>
-        <p>Read the 8-digit code in Zilmivo Screen. Return to this phone’s Chrome tab, enter the code within 2 minutes and tap <strong>Connect</strong>. Allow local access if Chrome asks. For continuous help, use split screen with Chrome and the shared app. Chrome may pause in the background. Check the preview before asking a question.</p>
-        <p>Use <strong>Stop sharing</strong> in Chrome, the Android app or its notification. If the connection fails, stop the old session in the app and start again. For a laptop, use <strong>Live → Share screen</strong> directly in the browser.</p>
+        <p><a href="/zilmivo-screen-2.0.apk" download>Download Zilmivo Screen 2.0 (Android APK)</a> · Android 10 or later. This app comes directly from this site, outside Google Play. Install the update on the phone you want to share. Sign in to Zilmivo in Chrome first.</p>
+        <details open>
+          <summary>How do I ask about another app by voice?</summary>
+          <p>In Zilmivo Screen, choose <strong>Voice assistant</strong> and a spoken language. Tap <strong>Choose screen</strong> and allow the microphone, notifications and screen sharing. Choose a single app for privacy. To ask which app you’ve switched to, share the entire screen only when all visible content is safe.</p>
+          <p>Tap <strong>Enable in Chrome → Enable voice</strong> on this phone. If the code isn’t filled in, use <strong>Copy code</strong>, then paste it into <strong>Live → Android screen → Voice</strong>. Allow local access if Chrome asks.</p>
+          <p>Leave the app and Chrome in Recents. Open another app, pull down the Zilmivo Screen notification, tap <strong>Ask</strong>, close the notification shade and speak. Listen for the answer. Voice pauses on silence, after three replies or after one minute. Tap Ask to continue.</p>
+        </details>
+        <details>
+          <summary>How can someone watch from a laptop or another phone?</summary>
+          <p>In the Android app, choose <strong>Another device → Choose screen</strong>. Pick one app if possible. Tap <strong>Copy code</strong> and share the 8 digits only with your intended viewer. The code expires in two minutes.</p>
+          <p>On the viewing device, sign in and select <strong>Live → Android screen → Another device</strong>. Enter the code and tap <strong>Connect</strong>. Check the new 6-digit number together. Only approve on the sharing phone if it matches. The viewer sees an updated image about once a second and cannot control the phone.</p>
+        </details>
+        <details>
+          <summary>How do I use Chrome on the same phone?</summary>
+          <p>Choose <strong>Chrome on this phone</strong> in the app. Copy your code into <strong>Live → Android screen → This phone</strong> in Chrome. Allow local access. Keep both apps visible in split screen for Auto guide.</p>
+        </details>
+        <p>Use <strong>Stop sharing</strong> in the Android app or notification. Locking the screen ends the session. All modes stop after ten minutes. Some protected screens appear blank.</p>
       </section>
       <details>
         <summary>How do I get help with my screen?</summary>

@@ -15,7 +15,11 @@ public final class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private LinearLayout body;
     private TextView title, info, code, note;
-    private Button action;
+    private Button action, copy, approve, voiceAction, locale;
+    private RadioGroup modes;
+    private String selected = "voice", language = "Hindi";
+    private final String[] labels = {"Voice assistant", "Another device", "Chrome on this phone"};
+    private final String[] values = {"voice", "remote", "local"};
     private boolean waiting;
     private long startingUntil;
     private int dp(int units) { return Math.round(units * getResources().getDisplayMetrics().density); }
@@ -31,8 +35,34 @@ public final class MainActivity extends Activity {
         return label;
     }
 
+    private Button extra(String label) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setTextColor(0xffe8f0ff);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xff233854);
+        bg.setCornerRadius(dp(13));
+        button.setBackground(bg);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = dp(12);
+        body.addView(button,p);
+        return button;
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putString("mode",selected);
+        state.putString("language",language);
+        state.putBoolean("waiting",waiting);
+    }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        if (state != null) {
+            selected = state.getString("mode","voice");
+            language = state.getString("language","Hindi");
+            waiting = state.getBoolean("waiting");
+        }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         ScrollView page = new ScrollView(this);
         page.setBackgroundColor(0xff101725);
@@ -44,12 +74,68 @@ public final class MainActivity extends Activity {
         page.addView(body);
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.orb);
-        body.addView(logo, dp(72), dp(72));
+        body.addView(logo, dp(54), dp(54));
         text(17, true, 0xff94c7ff, 18).setText("Zilmivo Screen");
-        title = text(30, true, Color.WHITE, 14);
-        info = text(17, false, 0xffd6deed, 16);
-        code = text(36, true, 0xffaadcff, 18);
+        title = text(27, true, Color.WHITE, 12);
+        modes = new RadioGroup(this);
+        body.addView(modes);
+        for (int i=0; i<values.length; i++) {
+            RadioButton option = new RadioButton(this);
+            option.setText(labels[i]);
+            option.setId(i+100);
+            option.setTextSize(16);
+            option.setMinHeight(dp(46));
+            option.setTextColor(Color.WHITE);
+            option.setButtonTintList(android.content.res.ColorStateList.valueOf(0xff88bcff));
+            modes.addView(option);
+            if (selected.equals(values[i])) modes.check(i+100);
+        }
+        modes.setOnCheckedChangeListener((group, id) -> {
+            if (id >= 100 && id < 103) selected = values[id-100];
+        });
+        locale = extra("");
+        locale.setOnClickListener(v -> {
+            String[] options = {"Hindi", "English", "Urdu"};
+            new AlertDialog.Builder(this).setTitle("Spoken language").setItems(options, (d, index) -> {
+                language = options[index];
+                locale.setText("Language · " + language);
+            }).show();
+        });
+        info = text(16, false, 0xffd6deed, 16);
+        code = text(32, true, 0xffaadcff, 18);
         code.setLetterSpacing(.07f);
+        copy = extra("Copy code");
+        copy.setOnClickListener(v -> {
+            ScreenChannel session = ScreenService.active;
+            String pin = session == null ? null : session.code();
+            if (pin == null) return;
+            ClipData item = ClipData.newPlainText("Zilmivo pairing", pin);
+            PersistableBundle flags = new PersistableBundle();
+            flags.putBoolean("android.content.extra.IS_SENSITIVE", true);
+            item.getDescription().setExtras(flags);
+            getSystemService(ClipboardManager.class).setPrimaryClip(item);
+            Toast.makeText(this, "Code copied", Toast.LENGTH_SHORT).show();
+        });
+        approve = extra("Numbers match · Allow viewer");
+        approve.setOnClickListener(v -> {
+            ScreenChannel s = ScreenService.active;
+            if (s == null || s.match() == null || !s.remote()) return;
+            new AlertDialog.Builder(this).setTitle("Share with " + s.match() + "?")
+                .setMessage("Confirm this number with the person you trust. They can see the selected screen and may record it. Stop at any time from the notification.")
+                .setPositiveButton("Allow", (d,which) -> { if (ScreenService.active == s) s.approve(); })
+                .setNegativeButton("Cancel", null).show();
+        });
+        voiceAction = extra("");
+        voiceAction.setOnClickListener(v -> {
+            ScreenChannel session = ScreenService.active;
+            if (session == null || !"voice".equals(ScreenService.mode)) return;
+            if (session.isPaired()) startService(new Intent(this, ScreenService.class).setAction(ScreenService.ASK));
+            else if (session.code() != null) {
+                Intent link = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(LocalBridge.ORIGIN+"/#screen-voice-"+session.code()));
+                try { startActivity(link.setPackage("com.android.chrome")); }
+                catch (ActivityNotFoundException e) { Toast.makeText(this,"Open Zilmivo Live in Chrome and enter this code.",Toast.LENGTH_LONG).show(); }
+            }
+        });
         action = new Button(this);
         action.setAllCaps(false);
         action.setTextSize(17);
@@ -66,16 +152,25 @@ public final class MainActivity extends Activity {
                 waiting = true;
                 action.setEnabled(false);
                 ScreenService.message = "";
+                java.util.List<String> permissions = new java.util.ArrayList<>();
                 if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                        != PackageManager.PERMISSION_GRANTED) {
-                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 10);
-                } else chooseScreen();
+                        != PackageManager.PERMISSION_GRANTED) permissions.add(Manifest.permission.POST_NOTIFICATIONS);
+                if (selected.equals("voice") && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+                    permissions.add(Manifest.permission.RECORD_AUDIO);
+                if (!permissions.isEmpty()) requestPermissions(permissions.toArray(new String[0]),10);
+                else chooseScreen();
             }
         });
         setContentView(page);
     }
 
     private void chooseScreen() {
+        if (selected.equals("voice") && (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ||
+                !getSystemService(NotificationManager.class).areNotificationsEnabled())) {
+            waiting = false;
+            ScreenService.message = "Voice mode needs microphone and notification permission for Ask and Pause. Allow them in Android settings.";
+            return;
+        }
         try {
             startActivityForResult(getSystemService(MediaProjectionManager.class).createScreenCaptureIntent(), 11);
         } catch (RuntimeException error) {
@@ -94,7 +189,8 @@ public final class MainActivity extends Activity {
         if (result == RESULT_OK && data != null) {
             try {
                 startingUntil = SystemClock.elapsedRealtime() + 3000;
-                startForegroundService(new Intent(this, ScreenService.class).putExtra("permission", data));
+                startForegroundService(new Intent(this, ScreenService.class).putExtra("permission", data)
+                    .putExtra("mode",selected).putExtra("language",language));
             } catch (RuntimeException error) {
                 startingUntil = 0;
                 ScreenService.message = "Open this app and try sharing again.";
@@ -105,22 +201,46 @@ public final class MainActivity extends Activity {
     private String previous;
     private final Runnable refresh = new Runnable() {
         public void run() {
-            LocalBridge session = ScreenService.active;
+            ScreenChannel session = ScreenService.active;
             boolean active = session != null;
             boolean starting = !active && startingUntil > SystemClock.elapsedRealtime();
             if (active) startingUntil = 0;
             String pin = active ? session.code() : null;
-            String state = active + "/" + pin + "/" + starting + "/" + waiting + ScreenService.message;
+            String check = active && !session.isPaired() ? session.match() : null;
+            boolean voice = active && "voice".equals(ScreenService.mode);
+            String state = active + "/" + pin + "/" + starting + "/" + waiting + ScreenService.message + selected + check + ScreenService.voiceInfo + ScreenService.speaking;
             if (!state.equals(previous)) {
                 previous = state;
-                code.setVisibility(pin != null ? View.VISIBLE : View.GONE);
-                code.setText(pin != null ? pin.substring(0,4) + " " + pin.substring(4) : "");
+                code.setVisibility(pin != null || check != null ? View.VISIBLE : View.GONE);
+                code.setText(check != null ? check : pin != null ? pin.substring(0,4) + " " + pin.substring(4) : "");
+                copy.setVisibility(pin != null && check == null ? View.VISIBLE : View.GONE);
+                approve.setVisibility(check != null ? View.VISIBLE : View.GONE);
+                voiceAction.setVisibility(voice ? View.VISIBLE : View.GONE);
+                voiceAction.setText(pin != null ? "Enable in Chrome" : ScreenService.speaking ? "Pause voice" : "Ask by voice");
+                modes.setVisibility(active ? View.GONE : View.VISIBLE);
+                locale.setVisibility(!active && selected.equals("voice") ? View.VISIBLE : View.GONE);
+                locale.setText("Language · " + language);
                 if (!active) {
-                    title.setText("Share with Chrome");
-                    info.setText("Choose one app if Android offers it. Hide private messages, passwords and codes first. Your preview stays on this phone. Asking a question or enabling Auto guide sends images to Groq.");
+                    title.setText("How can I help?");
+                    info.setText(selected.equals("voice") ? "Ask from the notification while using other apps. Each question sends one screen image and the transcript to Groq. Android speech services may process your audio online."
+                      : selected.equals("remote") ? "Show your screen to one person on another phone or computer. They can see or save everything you share. Choose a single app whenever possible."
+                      : "Show the screen in Chrome on this phone. Use split screen with the selected app.");
                     note.setText(ScreenService.message.isEmpty()
-                        ? "Allow notifications to see a Stop button while sharing. You can always stop from this app. No microphone access is needed."
+                        ? "Hide private messages, passwords and codes. You can stop here or from the notification at any time."
                         : ScreenService.message);
+                } else if (check != null) {
+                    title.setText("Check the number");
+                    info.setText("Confirm this 6-digit number on the viewer’s screen. If it differs or you don’t know them, stop sharing.");
+                    note.setText("No screen image is sent until you approve.");
+                } else if (voice) {
+                    title.setText(pin == null ? "Voice assistant" : "Enable voice");
+                    info.setText(pin == null ? ScreenService.voiceInfo : "Tap Enable in Chrome. Sign in and confirm on this phone. You can then leave Chrome in Recents.");
+                    note.setText("Ask from the notification. Voice pauses after silence, three answers or one minute. Tap Ask again to resume.");
+                } else if (session.remote()) {
+                    title.setText(session.isPaired() ? "Sharing with " + session.match() : pin == null ? "Connecting…" : "Connect a viewer");
+                    info.setText(session.isPaired() ? "The approved viewer can see the selected screen. You can now use another app."
+                        : "On the other phone or laptop, open Zilmivo Live → Android screen → Another device. Enter this code there.");
+                    note.setText(session.isPaired() ? "Sharing stops on lock, disconnect or after 10 minutes." : "Share this code only with the intended viewer. It expires after 2 minutes.");
                 } else if (pin != null) {
                     title.setText("Connect this phone");
                     info.setText("Return to Zilmivo Live in Chrome. Tap Android screen and enter this code within 2 minutes. Only enter it on muzamil-chat.vercel.app.");

@@ -15,10 +15,10 @@ const nextConfig: NextConfig = {
       headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
     }));
     return [...privatePages, {
-      source: "/zilmivo-screen-1.0.apk",
+      source: "/zilmivo-screen-2.0.apk",
       headers: [
         { key: "Content-Type", value: "application/vnd.android.package-archive" },
-        { key: "Content-Disposition", value: 'attachment; filename="zilmivo-screen-1.0.apk"' },
+        { key: "Content-Disposition", value: 'attachment; filename="zilmivo-screen-2.0.apk"' },
         { key: "X-Content-Type-Options", value: "nosniff" },
       ],
     }];

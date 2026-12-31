@@ -1,6 +1,31 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { connectPhone } from "../src/lib/android-screen.ts";
+import { connectPhone, enablePhoneVoice } from "../src/lib/android-screen.ts";
+import { issueVoiceGrant, validVoiceGrant } from "../src/lib/phone-voice.ts";
+import { randomBytes } from "node:crypto";
+
+test("Phone authorization expires in ten minutes and is only sent to the local helper", async t => {
+  const original = process.env.ENCRYPTION_KEY;
+  process.env.ENCRYPTION_KEY = randomBytes(32).toString("base64");
+  t.after(() => { if (original) process.env.ENCRYPTION_KEY = original; else delete process.env.ENCRYPTION_KEY; });
+  const now = Date.now();
+  const clock = t.mock.method(Date, "now", () => now);
+  const grant = issueVoiceGrant();
+  assert.ok(validVoiceGrant(grant));
+  const urls = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    urls.push(url);
+    if (url === "/api/live/link") return Response.json({grant});
+    assert.equal(options.headers["X-Zilmivo-Voice"], grant);
+    assert.equal(options.headers["X-Zilmivo-Screen"], "12345678");
+    assert.equal(options.credentials, "omit");
+    return new Response("OK");
+  });
+  await enablePhoneVoice("12345678", new AbortController().signal);
+  assert.deepEqual(urls, ["/api/live/link", "http://127.0.0.1:43187/voice"]);
+  clock.mock.mockImplementation(() => now + 600001);
+  assert.equal(validVoiceGrant(grant), false);
+});
 
 test("Android preview keeps pairing local, draws a frame, then disconnects and clears it", async t => {
   const calls = [];

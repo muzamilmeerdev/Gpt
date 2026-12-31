@@ -138,6 +138,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
   const [uploading, setUploading] = useState(false);
   const [voiceActive, setVoiceActive] = useState(false);
   const [liveOpen, setLiveOpen] = useState(false);
+  const [voiceLink, setVoiceLink] = useState("");
   const [speaking, setSpeaking] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -169,6 +170,13 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
       .catch(() => setUser(null))
       .finally(() => {
         const url = new URL(window.location.href);
+        const voice = /^#screen-voice-(\d{8})$/.exec(url.hash);
+        if (voice) {
+          url.hash = "";
+          window.history.replaceState(window.history.state, "", url);
+          setVoiceLink(voice[1]);
+          setLiveOpen(true);
+        }
         const result = url.searchParams.get("google");
         if (result) {
           if (result === "cancelled") setAuthNotice("Google sign-in was cancelled.");
@@ -1067,7 +1075,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
         </div>
         <p className="disclaimer">{active?.temporary ? "Temporary chats aren’t saved. Usage may still be recorded." : `${appName} can make mistakes. Check important info.`}</p>
       </section>
-      {liveOpen && <LiveGuide onDismiss={() => { setLiveOpen(false); void loadUsage(); }} />}
+      {liveOpen && <LiveGuide voiceLink={voiceLink} onDismiss={() => { setVoiceLink(""); setLiveOpen(false); void loadUsage(); }} />}
       {settingsOpen && (
         <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setSettingsOpen(false)}>
           <section className="settings-modal" role="dialog" aria-modal="true" aria-label={`${appName} settings`}>

@@ -14,7 +14,12 @@ import java.nio.ByteBuffer;
 
 public final class ScreenService extends Service {
     static final String STOP = "app.zilmivo.screen.STOP";
-    static volatile LocalBridge active;
+    static final String ASK = "app.zilmivo.screen.ASK";
+    static volatile ScreenChannel active;
+    static volatile String mode = "local", voiceInfo = "";
+    static volatile boolean speaking;
+    private volatile PhoneVoice voice;
+    private String language;
     static volatile String message = "";
     private static final String CHANNEL = "sharing";
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -24,7 +29,7 @@ public final class ScreenService extends Service {
     private VirtualDisplay display;
     private ImageReader reader;
     private Image latest;
-    private LocalBridge bridge;
+    private ScreenChannel bridge;
     private int dpi;
     private boolean listening;
     private final BroadcastReceiver lock = new BroadcastReceiver() {
@@ -43,19 +48,41 @@ public final class ScreenService extends Service {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop = PendingIntent.getService(this, 1,
                 new Intent(this, ScreenService.class).setAction(STOP), PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.screen)
+        Notification.Builder builder = new Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.screen)
             .setContentTitle("Zilmivo Screen").setContentText(status)
-            .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
-            .addAction(new Notification.Action.Builder(null, "Stop sharing", stop).build()).build();
+            .setVisibility(Notification.VISIBILITY_PRIVATE).setStyle(new Notification.BigTextStyle().bigText(status))
+            .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true);
+        if (voice != null) {
+            PendingIntent ask = PendingIntent.getService(this, 2,
+                new Intent(this, ScreenService.class).setAction(ASK), PendingIntent.FLAG_IMMUTABLE);
+            builder.addAction(new Notification.Action.Builder(null, voice.active() ? "Pause voice" : "Ask", ask).build());
+        }
+        return builder.addAction(new Notification.Action.Builder(null, "Stop sharing", stop).build()).build();
+    }
+
+    void voiceStatus(String status) {
+        voiceInfo = status;
+        speaking = voice != null && voice.active();
+        getSystemService(NotificationManager.class).notify(71, notification(status));
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {
         if (intent == null || STOP.equals(intent.getAction())) { stopSelf(); return START_NOT_STICKY; }
+        if (ASK.equals(intent.getAction())) {
+            if (voice != null) voice.toggle();
+            else if (bridge == null) stopSelf();
+            return START_NOT_STICKY;
+        }
         if (bridge != null) return START_NOT_STICKY;
         try {
             NotificationManager notifications = getSystemService(NotificationManager.class);
             notifications.createNotificationChannel(new NotificationChannel(CHANNEL, "Screen sharing", NotificationManager.IMPORTANCE_LOW));
-            startForeground(71, notification("Waiting for Chrome to connect"), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
+            mode = intent.getStringExtra("mode");
+            language = intent.getStringExtra("language");
+            int serviceType = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION;
+            if ("voice".equals(mode) && Build.VERSION.SDK_INT >= 30)
+                serviceType |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+            startForeground(71, notification("Waiting for a connection"), serviceType);
             Intent grant = intent.getParcelableExtra("permission");
             projection = getSystemService(MediaProjectionManager.class).getMediaProjection(Activity.RESULT_OK, grant);
             projection.registerCallback(callback, main);
@@ -65,9 +92,20 @@ public final class ScreenService extends Service {
             listening = true;
             worker.start();
             frames = new Handler(worker.getLooper());
-            bridge = new LocalBridge(() -> main.post(this::beginPreview), this::stopSelf);
+            Runnable paired = () -> main.post(this::beginPreview);
+            if ("remote".equals(mode)) {
+                RemoteBridge online = new RemoteBridge(paired, () -> main.post(() -> {
+                    if (bridge != null && !bridge.isPaired()) message = "Connection ended. Check the network or try a new code.";
+                    stopSelf();
+                }));
+                bridge = online;
+                online.start();
+            } else {
+                LocalBridge local = new LocalBridge("voice".equals(mode), paired, this::stopSelf);
+                bridge = local;
+                local.start();
+            }
             active = bridge;
-            bridge.start();
             main.post(new Runnable() {
                 public void run() {
                     if (bridge == null || bridge.expired() || getSystemService(KeyguardManager.class).isKeyguardLocked()) {
@@ -92,8 +130,11 @@ public final class ScreenService extends Service {
                 Rect bounds = wm.getMaximumWindowMetrics().getBounds();
                 size.set(bounds.width(), bounds.height());
             } else wm.getDefaultDisplay().getRealSize(size);
+            if ("voice".equals(mode)) voice = new PhoneVoice(this, language);
             configure(size.x, size.y);
-            getSystemService(NotificationManager.class).notify(71, notification("Sharing with Zilmivo in Chrome on this phone"));
+            if (voice != null) voiceStatus("Open another app and tap Ask here to speak.");
+            else getSystemService(NotificationManager.class).notify(71,
+                notification(bridge.remote() ? "Sharing your screen with another device" : "Sharing with Chrome on this phone"));
         } catch (RuntimeException error) {
             message = "Couldn’t read that screen. Start a new session and choose another app.";
             stopSelf();
@@ -101,7 +142,7 @@ public final class ScreenService extends Service {
     }
 
     private void configure(int width, int height) {
-        double scale = Math.min(1, 1440.0 / Math.max(width, height));
+        double scale = Math.min(1, (bridge.remote() ? 1120.0 : 1440.0) / Math.max(width, height));
         int w = Math.max(2, (int)(width * scale) & ~1);
         int h = Math.max(2, (int)(height * scale) & ~1);
         if (reader != null && reader.getWidth() == w && reader.getHeight() == h) return;
@@ -140,7 +181,7 @@ public final class ScreenService extends Service {
         latest = null;
         if (image == null) return;
         try (Image ignored = image) {
-            LocalBridge target = active;
+            ScreenChannel target = active;
             if (target == null || target != bridge || !target.isPaired()) return;
             Image.Plane plane = image.getPlanes()[0];
             int w = image.getWidth(), h = image.getHeight(), stride = plane.getRowStride();
@@ -159,13 +200,23 @@ public final class ScreenService extends Service {
             try {
                 bitmap.copyPixelsFromBuffer(pixels);
                 ByteArrayOutputStream jpg = new ByteArrayOutputStream();
-                if (bitmap.compress(Bitmap.CompressFormat.JPEG, 82, jpg)) target.setFrame(jpg.toByteArray());
+                for (int quality = target.remote() ? 72 : 82; quality >= 12; quality -= 15) {
+                    jpg.reset();
+                    if (!bitmap.compress(Bitmap.CompressFormat.JPEG, quality, jpg)) return;
+                    if (!target.remote() || jpg.size() <= 172000) break;
+                }
+                PhoneVoice assistant = voice;
+                if (assistant != null) assistant.update(jpg.toByteArray());
+                else target.setFrame(jpg.toByteArray());
             } finally { bitmap.recycle(); }
         } catch (RuntimeException error) { stopSelf(); }
     }
 
     @Override public void onDestroy() {
         active = null;
+        if (voice != null) { voice.close(); voice = null; }
+        voiceInfo = "";
+        speaking = false;
         if (bridge != null) bridge.close();
         main.removeCallbacksAndMessages(null);
         if (listening) unregisterReceiver(lock);

@@ -13,6 +13,20 @@ function send(command: Command, key: string, signal: AbortSignal) {
 
 export type PhoneSession = { stop: () => void; fresh: () => boolean };
 
+export async function enablePhoneVoice(code: string, signal: AbortSignal) {
+  const request = await fetch("/api/live/link", {
+    method: "POST", headers: { "X-Zilmivo-Voice-Setup": "1" }, signal, cache: "no-store",
+  });
+  if (!request.ok) throw Error("Sign in to enable voice.");
+  const { grant } = await request.json();
+  const response = await fetch(LOOPBACK + "voice", {
+    method: "POST", cache: "no-store", mode: "cors", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
+    headers: { "X-Zilmivo-Screen": code, "X-Zilmivo-Voice": grant },
+    signal: AbortSignal.any([signal, AbortSignal.timeout(35000)]),
+  });
+  if (!response.ok || await response.text() !== "OK") throw Error("Check the voice code and start again.");
+}
+
 export function connectPhone(
   code: string, canvas: HTMLCanvasElement, onReady: () => void, onEnd: (reason: string) => void
 ): PhoneSession {

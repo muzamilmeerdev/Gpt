@@ -8,10 +8,14 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** Loopback only. Never captures a real screen. */
 public class BridgeTest {
     static String call(String method, String path, String origin, String secret) throws IOException {
+        return call(method, path, origin, secret, "");
+    }
+    static String call(String method, String path, String origin, String secret, String grant) throws IOException {
         try (Socket s = new Socket("127.0.0.1", LocalBridge.PORT)) {
             s.setSoTimeout(3500);
             String header = method + " /" + path + " HTTP/1.1\r\nHost: 127.0.0.1:" + LocalBridge.PORT
-                    + "\r\nOrigin: " + origin + "\r\nX-Zilmivo-Screen: " + secret + "\r\nContent-Length: 0\r\n\r\n";
+                    + "\r\nOrigin: " + origin + "\r\nX-Zilmivo-Screen: " + secret
+                    + "\r\nX-Zilmivo-Voice: " + grant + "\r\nContent-Length: 0\r\n\r\n";
             s.getOutputStream().write(header.getBytes(StandardCharsets.US_ASCII));
             return new String(s.getInputStream().readAllBytes(), StandardCharsets.US_ASCII);
         }
@@ -50,6 +54,21 @@ public class BridgeTest {
             for (int i = 0; i < 50 && !other.expired(); i++) Thread.sleep(10);
             assert other.expired();
         }
-        System.out.println("PASS origin, CORS, single pairing, frame, stop, retry limit");
+        String sample = "1800000000000." + "a".repeat(32) + "." + "b".repeat(43);
+        LocalBridge voice = new LocalBridge(true, () -> {}, () -> {});
+        try (voice) {
+            voice.start();
+            String code = voice.code();
+            assert post("pair", code).isEmpty();
+            assert call("POST", "voice", "https://example.org", code, sample).isEmpty();
+            assert post("voice", code).contains("403 Forbidden");
+            assert !voice.isPaired();
+            assert call("POST", "voice", LocalBridge.ORIGIN, code, sample).endsWith("\r\n\r\nOK");
+            assert voice.isPaired() && voice.code() == null && sample.equals(voice.grant());
+            assert post("frame", code).isEmpty();
+            assert call("POST", "voice", LocalBridge.ORIGIN, code, sample).contains("403 Forbidden");
+        }
+        assert voice.grant() == null;
+        System.out.println("PASS origin, CORS, single pairing, frame, stop, retry limit and isolated voice mode");
     }
 }

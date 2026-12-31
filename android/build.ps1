@@ -10,7 +10,19 @@ $tools = Join-Path $Sdk 'build-tools\36.0.0'
 $platform = Join-Path $Sdk 'platforms\android-35\android.jar'
 $out = Join-Path $root ('build\screen-' + [guid]::NewGuid().ToString('N'))
 $private = Join-Path $root 'data\android-signing'
-$apk = Join-Path $root 'public\zilmivo-screen-1.0.apk'
+$apk = Join-Path $root 'public\zilmivo-screen-2.0.apk'
+$libs = Join-Path $root 'build\screen-libs'
+$null = New-Item -ItemType Directory -Force $libs
+function Get-ScreenLibrary([string]$Name, [string]$Digest) {
+    $jarPath = Join-Path $libs (Split-Path $Name -Leaf)
+    if (!(Test-Path -LiteralPath $jarPath)) {
+        Invoke-WebRequest -Uri ("https://repo.maven.apache.org/maven2/" + $Name) -OutFile $jarPath
+    }
+    if ((Get-FileHash -Algorithm SHA256 -LiteralPath $jarPath).Hash -ne $Digest) { throw "Library checksum mismatch" }
+    return $jarPath
+}
+$ws = Get-ScreenLibrary 'org/java-websocket/Java-WebSocket/1.6.0/Java-WebSocket-1.6.0.jar' 'EAE29213E4F16515639C28957200F011B3967FFFCADA1962CF0255D24919C22F'
+$log = Get-ScreenLibrary 'org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar' '7B751D952061954D5ABFED7181C1F645D336091B679891591D63329C622EB832'
 $key = Join-Path $private 'screen.p12'
 $pass = Join-Path $private 'screen.dpapi'
 $null = New-Item -ItemType Directory -Force -Path "$out\classes","$out\dex","$out\res\drawable-nodpi","$out\gen",$private
@@ -19,12 +31,15 @@ Copy-Item -LiteralPath "$PSScriptRoot\res\drawable" -Destination "$out\res\drawa
 & "$tools\aapt2.exe" compile --dir "$out\res" -o "$out\res.zip"
 & "$tools\aapt2.exe" link -I $platform --manifest "$PSScriptRoot\AndroidManifest.xml" --java "$out\gen" -o "$out\base.apk" "$out\res.zip"
 $src = (Get-ChildItem "$PSScriptRoot\src\*.java").FullName
-& "$Jdk\bin\javac.exe" -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath "$tools\core-lambda-stubs.jar;$platform" -d "$out\classes" "$out\gen\app\zilmivo\screen\R.java" @src
+& "$Jdk\bin\javac.exe" -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath "$tools\core-lambda-stubs.jar;$platform" -classpath "$ws;$log" -d "$out\classes" "$out\gen\app\zilmivo\screen\R.java" @src
 & "$Jdk\bin\jar.exe" --create --file "$out\app.jar" --no-manifest -C "$out\classes" .
-& "$Jdk\bin\java.exe" -cp "$tools\lib\d8.jar" com.android.tools.r8.D8 --min-api 29 --release --lib $platform --output "$out\dex" "$out\app.jar"
+& "$Jdk\bin\java.exe" -cp "$tools\lib\d8.jar" com.android.tools.r8.D8 --min-api 29 --release --lib $platform --output "$out\dex" "$out\app.jar" $ws $log
 $zip = [IO.Compression.ZipFile]::Open("$out\base.apk", [IO.Compression.ZipArchiveMode]::Update)
 try {
     $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,"$out\dex\classes.dex","classes.dex")
+    foreach ($license in Get-ChildItem "$PSScriptRoot\licenses\*.txt") {
+        $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,$license.FullName,"assets/licenses/" + $license.Name)
+    }
 } finally { $zip.Dispose() }
 & "$tools\zipalign.exe" -p 4 "$out\base.apk" "$out\aligned.apk"
 try {

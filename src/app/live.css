@@ -65,9 +65,13 @@
     radial-gradient(ellipse at 53% 52%, #273c6a, transparent 69%), linear-gradient(135deg, #0e1d31, #121225);
 }
 .live-stage video, .phone-preview { width: 100%; height: 100%; object-fit: contain; background: #090f1d; }
-.phone-steps { list-style: decimal; padding-inline-start: 20px; }
-.phone-steps li + li { margin-top: 12px; }
-.phone-steps li::marker { color: var(--accent); font-weight: 600; }
+.phone-modes { display: flex; gap: 4px; background: var(--sidebar); border-radius: 14px; padding: 4px; }
+.phone-modes button { flex: 1 1 auto; min-height: 42px; padding: 4px 7px; line-height: 1.3; font-size: 13px; border-radius: 11px; font-weight: 600; }
+.phone-modes button[aria-pressed="true"] { color: var(--accent); background: var(--wash); }
+.phone-check { padding: 20px; background: var(--wash); border-radius: 18px; text-align: center; font-size: 14px; }
+.phone-check span { font-weight: 600; }
+.phone-check strong { display: block; font-size: 36px; font-variant-numeric: tabular-nums; color: var(--accent); margin: 10px 0; letter-spacing: .1em; }
+.phone-pair button:only-child, .phone-pair input[hidden] + button { width: 100%; }
 .phone-steps a, .phone-back { color: var(--accent); font-weight: 600; text-underline-offset: 3px; text-decoration: underline; }
 .phone-back { align-self: flex-start; font-size: 14px; }
 .phone-pair { display: flex; gap: 8px; }
