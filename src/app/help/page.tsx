@@ -72,7 +72,13 @@ export default function Help() {
           <p><strong>Enter a code</strong> if you prefer. Type the 8 digits on the website and press <strong>Connect</strong>. Both options expire after two minutes. Only share the code with the intended viewer.</p>
           <p>Return to {screenName}. Compare the 6 digits with the viewer and tap <strong>Numbers match · Allow viewer → Allow</strong> only if they match. Switch to the app you chose. A protected screen can appear black.</p>
           <p>To find your own devices by name, sign in to the same account on both. Tap <strong>Show on my devices</strong> on the phone and confirm <strong>Show my phone</strong> in Chrome. Keep that tab open and select the phone under <strong>My devices</strong> on the viewer.</p>
-          <p><strong>Live video</strong> means a direct connection is active. If you see <strong>Preview</strong>, check that both devices have a stable connection. Try the same Wi-Fi network and start a new session. Preview updates about once per second. Remote viewing shares no sound or control.</p>
+          <p><strong>Live video</strong> means a direct connection is active. If you see <strong>Preview</strong>, check that both devices have a stable connection. Try the same Wi-Fi network and start a new session. Preview updates about once per second. Remote viewing starts in view-only mode and shares no sound.</p>
+        </details>
+        <details>
+          <summary>How do I control the shared preview?</summary>
+          <p>With Screen 3.4 or later, connect as usual. On a laptop or a second Android phone, select <strong>Request control</strong> below the video. On the sharing phone, return to {screenName} or tap the sharing notification. Choose <strong>Allow this session</strong> or <strong>Deny</strong> within 45 seconds.</p>
+          <p>The viewer can click or tap to mark a spot, zoom up to 3× and drag to pan. Open {screenName} on the sharing phone to see the last marked image. Only the phone owner can tap buttons in other apps.</p>
+          <p>Either person can choose <strong>Stop control</strong> and keep viewing. A new session is required after refusal or revocation. Use <strong>Stop sharing</strong> to end the connection.</p>
         </details>
         <details open>
           <summary>How do I ask about another app by voice?</summary>

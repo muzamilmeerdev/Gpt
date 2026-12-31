@@ -44,10 +44,19 @@ export async function createViewer(topic: string) {
 
 type Link = Awaited<ReturnType<Awaited<ReturnType<typeof createViewer>>["exchange"]>>;
 
+export type FocusState = "checking" | "legacy" | "view" | "asked" | "active" | "denied" | "off";
+export type FocusPoint = { x: number; y: number; zoom: number };
+export type PreviewControls = {
+  request: () => void;
+  stop: () => void;
+  point: (point: FocusPoint | null) => void;
+};
+
 export function connectRemote(
   pin: string, canvas: HTMLCanvasElement, match: (value: string) => void,
   onReady: () => void, onEnd: (reason: string) => void,
   video?: HTMLVideoElement, onVideo?: (streaming: boolean) => void,
+  onFocus?: (state: FocusState) => void,
 ) {
   const topic = "realtime:zilmivo-v2-" + pin;
   const started = Date.now();
@@ -62,6 +71,33 @@ export function connectRemote(
   let streaming = false;
   const candidates: RTCIceCandidateInit[] = [];
   let sending = Promise.resolve(), receiving = Promise.resolve();
+  let focus: FocusState = "checking", checks = 0;
+  function status(next: FocusState) {
+    if (focus === next || stopped) return;
+    focus = next;
+    onFocus?.(next);
+  }
+  const preview: PreviewControls = {
+    request() {
+      if (!stopped && last && focus === "view") {
+        status("asked");
+        void control("focus:request");
+      }
+    },
+    stop() {
+      if (!stopped && (focus === "asked" || focus === "active")) {
+        status("off");
+        void control("focus:stop");
+      }
+    },
+    point(mark) {
+      if (stopped || focus !== "active" || Date.now() - last > 6000) return;
+      if (!mark) { void control("focus:clear"); return; }
+      const { x, y, zoom } = mark;
+      if (![x, y].every(n => Number.isFinite(n) && n >= 0 && n <= 1) || ![1,2,3].includes(zoom)) return;
+      void control(`focus:mark:${Math.round(x*1000)}:${Math.round(y*1000)}:${zoom}`);
+    },
+  };
 
   function emit(event: string, payload: object) {
     if (socket?.readyState !== WebSocket.OPEN) return;
@@ -99,7 +135,10 @@ export function connectRemote(
   function firstFrame() {
     const first = !last;
     last = Date.now();
-    if (first) onReady();
+    if (first) {
+      onReady();
+      if (onFocus) void control("focus:hello");
+    }
   }
   async function signal(data: Uint8Array) {
     if (!video || !canStream || stopped) return;
@@ -163,6 +202,12 @@ export function connectRemote(
     if (data[0] === 123) return signal(data);
     if (data.byteLength < 20) {
       const command = new TextDecoder().decode(data);
+      if (onFocus && last && focus !== "off" && focus !== "denied") {
+        if (command === "focus:view" && (focus === "checking" || focus === "legacy")) status("view");
+        if (command === "focus:active" && focus === "asked") status("active");
+        if (command === "focus:denied") status("denied");
+        if (command === "focus:off") status("off");
+      }
       if (command === "stop") end();
       if (command === "fallback") closeVideo();
       if (command === "live" && last) last = Date.now();
@@ -226,11 +271,17 @@ export function connectRemote(
       if (stopped) return;
       if (!last && Date.now() - started > 100000) return end("Connection timed out. Check that the phone is set to Another device and start again.");
       if (last && Date.now() - last > 16000) return end("The phone disconnected.");
+      if (last && onFocus) {
+        if (Date.now() - last > 8000) preview.stop();
+        if (focus === "checking" && ++checks > 3) status("legacy");
+        if (focus === "checking" || (tick % 2 === 0 && (focus === "active" || focus === "asked")))
+          void control("focus:hello");
+      }
       if (++tick % 7 === 0) emit("heartbeat", {});
       if (link) void control("ready");
       else if (joined) knock();
     }, 2000);
   }
   void connect().catch(() => end("Couldn’t open the remote connection. Try again."));
-  return { stop, fresh: () => !stopped && !!last && Date.now() - last < 6000 };
+  return { stop, preview, fresh: () => !stopped && !!last && Date.now() - last < 6000 };
 }

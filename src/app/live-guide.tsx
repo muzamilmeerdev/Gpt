@@ -5,7 +5,8 @@ import { AUTO_DURATION, AUTO_LIMIT, SAMPLE_HEIGHT, SAMPLE_WIDTH, ScreenMonitor }
 import { languages, LIVE_FRAME_LIMIT, type Language, type LiveStep } from "@/lib/live-guide";
 import { speechRecognition, type Recognition } from "./speech";
 import { connectPhone, enablePhoneVoice, type PhoneSession } from "@/lib/android-screen";
-import { connectRemote } from "@/lib/remote-screen";
+import { connectRemote, type FocusPoint, type FocusState, type PreviewControls } from "@/lib/remote-screen";
+import { PreviewBar, SharedFeed } from "./preview-control";
 import { discoverPhones, type ScreenDevice } from "@/lib/screen-devices";
 import { screenApk, screenName, screenVersion } from "@/lib/site";
 import { ScreenQrScanner } from "./screen-qr-scanner";
@@ -109,6 +110,14 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
   const [comparison, setComparison] = useState("");
   const [voiceEnabled, setVoiceEnabled] = useState(false);
   const [streaming, setStreaming] = useState(false);
+  const [focus, setFocus] = useState<FocusState>("checking");
+  const [controls, setControls] = useState<PreviewControls>();
+  const [mark, setMark] = useState<FocusPoint | null>(null);
+  function updateMark(point: FocusPoint | null) {
+    if (focus !== "active" || !phone.current?.fresh()) return;
+    setMark(point);
+    controls?.point(point);
+  }
   const [deviceName, setDeviceName] = useState("");
   const [pairCode, setPairCode] = useState(voiceLink);
   const [scanning, setScanning] = useState(false);
@@ -161,6 +170,9 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
     setComparison("");
     setVoiceEnabled(false);
     setStreaming(false);
+    setFocus("checking");
+    setControls(undefined);
+    setMark(null);
     setDeviceName("");
     setPairCode("");
     setAuto(false);
@@ -220,7 +232,14 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
         setVoiceEnabled(true);
       }).catch(() => fail(`Open Voice assistant in ${screenName} on this phone. Check your code and allow local access.`));
     } else if (phoneMode === "remote") {
-      phone.current = connectRemote(code, phonePreview.current!, setComparison, ready, fail, video.current!, setStreaming);
+      const remote = connectRemote(code, phonePreview.current!, setComparison, ready, fail, video.current!, setStreaming,
+        state => {
+          if (id !== session.current) return;
+          setFocus(state);
+          if (state !== "active") setMark(null);
+        });
+      phone.current = remote;
+      setControls(remote.preview);
     } else phone.current = connectPhone(pairCode, phonePreview.current!, ready, fail);
   }
 
@@ -466,15 +485,19 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
                 <path d="M7 5 40 20 26 24 19 39Z" />
               </svg>
             </div>}
-            <video ref={video} hidden={(source !== "screen" && !streaming) || showFrame} autoPlay muted playsInline
-              disablePictureInPicture disableRemotePlayback aria-label="Live screen video" />
-            <canvas className="phone-preview" ref={phonePreview} hidden={source !== "android" || showFrame || streaming} aria-label="Live Android screen" />
+            <SharedFeed active={viewing && focus === "active"} video={video} preview={phonePreview}
+              streaming={streaming} mark={mark} update={updateMark}>
+              <video ref={video} hidden={(source !== "screen" && !streaming) || showFrame} autoPlay muted playsInline
+                disablePictureInPicture disableRemotePlayback aria-label="Live screen video" />
+              <canvas className="phone-preview" ref={phonePreview} hidden={source !== "android" || showFrame || streaming} aria-label="Live Android screen" />
+            </SharedFeed>
             <div className="live-still" hidden={!source || !showFrame} style={{ width: `min(100%, ${ratio * 100}cqh)` }}>
               <canvas ref={canvas} aria-label="Selected frame" />
               {step?.target && <span aria-hidden="true" className="live-pin"
                 style={{ left: (step.target.x / 10) + "%", top: (step.target.y / 10) + "%" }} />}
             </div>
           </div>
+          {viewing && <PreviewBar state={focus} controls={controls} mark={mark} update={updateMark} />}
           {source && <div className="live-toolbar">
             <span className={sharing && !showFrame ? "live-badge" : ""}>{viewing ? (deviceName || "Android") + (streaming ? " · Live video" : " · Preview") : source === "image" ? "Screenshot" : showFrame ? "Last frame" : source === "android" ? "Android" : "Live preview"}</span>
             {sharing && (step || showFrame) &&
@@ -550,12 +573,12 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
               </div>
             </>}
             {!androidSetup && error && <p className="live-error" role="alert">{error}</p>}
-            <p className="live-note">{voiceEnabled || (androidSetup && phoneMode === "voice") ? `When you ask, Android handles speech and ${screenName} sends a screen image and your words to Groq.` : deviceLink || (androidSetup && phoneMode === "remote") ? "View only. Connect with someone you trust. Direct video can reveal your IP address to the other device." : "Questions and Auto guide send images and context to Groq. Hide sensitive details before sharing."}</p>
+            <p className="live-note">{voiceEnabled || (androidSetup && phoneMode === "voice") ? `When you ask, Android handles speech and ${screenName} sends a screen image and your words to Groq.` : deviceLink || (androidSetup && phoneMode === "remote") ? "Starts in view-only mode. Pointing and zooming require a second approval. Direct video can reveal your IP address to the other device." : "Questions and Auto guide send images and context to Groq. Hide sensitive details before sharing."}</p>
           </section>
         ) : viewing ? (
           <section className="live-guide">
             <h3>Viewing Android screen</h3>
-            <p>{streaming ? "Live video is connected." : "Showing a slower preview. For live video, use version 3.0 or later and try the same Wi-Fi network."} You can’t control the device.</p>
+            <p>{streaming ? "Live video is connected." : "Showing a slower preview. Try the same Wi-Fi network for live video."} With the owner’s permission you can mark and zoom the shared preview. Only the owner can operate other apps.</p>
             <p className="live-note">The owner can end sharing at any time. No images from this view are sent to the AI.</p>
           </section>
         ) : (

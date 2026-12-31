@@ -34,11 +34,18 @@ final class RemoteBridge implements ScreenChannel {
     private int ref;
     private volatile byte[] latest;
     private byte[] previous;
+    final SharedFocus focus;
 
     RemoteBridge(Runnable onPair, Runnable onStop) {
+        this(onPair, onStop, () -> {});
+    }
+    RemoteBridge(Runnable onPair, Runnable onStop, Runnable onFocus) {
         this.onPair = onPair;
         this.onStop = onStop;
+        focus = new SharedFocus(this::signal, onFocus);
     }
+    static long nowMs() { return System.nanoTime() / 1000000L; }
+    boolean present() { return isPaired() && !expired() && System.nanoTime() - lastContact < 8000000000L; }
     public String code() { return !joined || approved || closed ? null : pin; }
     public boolean remote() { return true; }
     public String match() { return number; }
@@ -131,6 +138,10 @@ final class RemoteBridge implements ScreenChannel {
             } else if (kind.equals("control") && receiveKey != null) {
                 String control = open(data.getString("packet"));
                 if ("stop".equals(control)) { failed(); return; }
+                if (control.startsWith("focus:")) {
+                    if (present() && control.length() < 48) focus.receive(control, nowMs(), latest);
+                    return;
+                }
                 if ("video".equals(control)) wantsVideo = true;
                 if (isPaired() && wantsVideo && receiveVideo != null) {
                     if ("playing".equals(control)) playing = true;
@@ -201,6 +212,7 @@ final class RemoteBridge implements ScreenChannel {
 
     private void pulse() {
         try {
+            focus.check(nowMs(), present());
             if (expired()) { failed(); return; }
             if (socket == null || !socket.isOpen()) return;
             if (++tick % 15 == 0) emit("heartbeat", new JSONObject());
@@ -216,6 +228,7 @@ final class RemoteBridge implements ScreenChannel {
     public synchronized void close() {
         if (closing || closed) return;
         closing = true;
+        focus.stop();
         latest = null;
         enqueue(() -> {
             try { if (sendKey != null && socket != null && socket.isOpen()) push("stop".getBytes(UTF_8)); }

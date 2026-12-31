@@ -11,7 +11,8 @@ Install the signed APK on the Android 10+ phone that will share its screen. Star
 ## Modes
 
 - **Voice assistant**. Sign in to Zilmivo in Chrome first. Select a spoken language, tap Choose screen and allow notifications and the microphone. Tap Enable in Chrome → Enable voice. If needed, paste the code into Live → Android screen → Voice. Allow local access if Chrome asks. Leave Chrome and the companion in Recents. Open the desired app and tap Ask in the notification. Close the shade and speak. Pause voice stops listening. Each conversation pauses on silence, after three replies or after one minute.
-- **Another device**. On the viewer, sign in and open Live → Android screen → Another device. On the sharing phone choose Another device → Choose screen and return to Zilmivo Screen. On the viewer, tap Scan QR and point the camera at the phone, or enter the 8 digits and tap Connect. Only show the code to the intended viewer. Compare the fresh 6-digit number before approving on the sharing phone. Switch to the app being shared. This mode shares video only, without control, audio or AI analysis.
+- **Another device**. On the viewer, sign in and open Live → Android screen → Another device. On the sharing phone choose Another device → Choose screen and return to Muzamil Mir’s Screen. On the viewer, tap Scan QR and point the camera at the phone, or enter the 8 digits and tap Connect. Only show the code to the intended viewer. Compare the fresh 6-digit number before approving on the sharing phone. Switch to the app being shared. Viewing starts without preview control, audio or AI analysis.
+- **Request control**. Starting in 3.4, the approved viewer can ask once per pairing to mark and zoom the preview. Open the sharing notification to review the request. Only a local confirmation within 45 seconds grants control. The Screen app shows the latest marked preview frame in memory. Either peer can revoke control without ending viewing. A lost heartbeat revokes control after eight seconds. No input is sent to other apps.
 - **Chrome on this phone**. Copy the code into Live → Android screen → This phone in Chrome. Allow local access if prompted. Use split screen for Auto guide.
 
 Stop sharing from the app or its notification. Locking the phone, revoking projection, leaving the session unpaired for two minutes or reaching ten minutes ends capture. The viewer can save what is visible. Avoid sharing sensitive content.
@@ -39,7 +40,8 @@ if (!(Test-Path $json)) {
     Invoke-WebRequest 'https://repo.maven.apache.org/maven2/org/json/json/20250517/json-20250517.jar' -OutFile $json
 }
 if ((Get-FileHash $json).Hash -ne '3EA61B2A06E31EDF1C91134FE9106B0EBB16628BE169F3DB75BC7A2B06B45796') { throw 'JSON jar mismatch' }
-& "$bin\javac.exe" -encoding UTF-8 -cp 'build/screen-libs/*' -d build/bridge-test android/src/ScreenChannel.java android/src/LocalBridge.java android/src/RemoteBridge.java android/src/PairingQr.java android/test/BridgeTest.java android/test/RemoteTest.java
+& "$bin\javac.exe" -encoding UTF-8 -cp 'build/screen-libs/*' -d build/bridge-test android/src/ScreenChannel.java android/src/LocalBridge.java android/src/SharedFocus.java android/src/RemoteBridge.java android/src/PairingQr.java android/test/BridgeTest.java android/test/RemoteTest.java android/test/SharedFocusTest.java
+& "$bin\java.exe" -ea -cp 'build/bridge-test;build/screen-libs/*' app.zilmivo.screen.SharedFocusTest
 & "$bin\java.exe" -ea -cp 'build/bridge-test;build/screen-libs/*' app.zilmivo.screen.BridgeTest
 # Optional QR and Realtime integration with a synthetic payload and the project's Supabase publishable key
 node --env-file=.env.local android/test/remote.mjs "$bin\java.exe"

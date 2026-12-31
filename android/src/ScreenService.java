@@ -15,6 +15,7 @@ import java.nio.ByteBuffer;
 public final class ScreenService extends Service {
     static final String STOP = "app.zilmivo.screen.STOP";
     static final String ASK = "app.zilmivo.screen.ASK";
+    private static final String STOP_CONTROL = "app.zilmivo.screen.STOP_CONTROL";
     static volatile ScreenChannel active;
     static volatile String mode = "local", voiceInfo = "";
     static volatile boolean speaking;
@@ -59,7 +60,31 @@ public final class ScreenService extends Service {
                 new Intent(this, ScreenService.class).setAction(ASK), PendingIntent.FLAG_IMMUTABLE);
             builder.addAction(new Notification.Action.Builder(null, voice.active() ? "Pause voice" : "Ask", ask).build());
         }
+        if (bridge instanceof RemoteBridge) {
+            SharedFocus.State state = ((RemoteBridge)bridge).focus.state();
+            if (state == SharedFocus.State.ASKED || state == SharedFocus.State.ACTIVE) {
+                PendingIntent stopControl = PendingIntent.getService(this, 3,
+                    new Intent(this, ScreenService.class).setAction(STOP_CONTROL), PendingIntent.FLAG_IMMUTABLE);
+                builder.addAction(new Notification.Action.Builder(null,
+                    state == SharedFocus.State.ASKED ? "Deny" : "Stop control", stopControl).build());
+            }
+        }
         return builder.addAction(new Notification.Action.Builder(null, "Stop sharing", stop).build()).build();
+    }
+
+    private void focusStatus() {
+        if (!(bridge instanceof RemoteBridge) || !bridge.isPaired()) return;
+        SharedFocus focus = ((RemoteBridge)bridge).focus;
+        String text = "Sharing your screen · View only";
+        if (focus.state() == SharedFocus.State.ASKED) {
+            text = "Viewer " + bridge.match() + " requests preview control. Tap to review.";
+        } else if (focus.state() == SharedFocus.State.ACTIVE) {
+            SharedFocus.Mark mark = focus.mark();
+            text = mark == null ? "Shared preview control is on. Tap to manage."
+                : "Viewer marked the " + (mark.y < 334 ? "top" : mark.y < 667 ? "middle" : "bottom")
+                  + (mark.x < 334 ? " left" : mark.x < 667 ? " center" : " right") + ". Tap to see.";
+        }
+        getSystemService(NotificationManager.class).notify(71, notification(text));
     }
 
     void voiceStatus(String status) {
@@ -70,6 +95,11 @@ public final class ScreenService extends Service {
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {
         if (intent == null || STOP.equals(intent.getAction())) { stopSelf(); return START_NOT_STICKY; }
+        if (STOP_CONTROL.equals(intent.getAction())) {
+            if (bridge instanceof RemoteBridge) ((RemoteBridge)bridge).focus.stop();
+            else if (bridge == null) stopSelf();
+            return START_NOT_STICKY;
+        }
         if (ASK.equals(intent.getAction())) {
             if (voice != null) voice.toggle();
             else if (bridge == null) stopSelf();
@@ -99,7 +129,7 @@ public final class ScreenService extends Service {
                 RemoteBridge online = new RemoteBridge(paired, () -> main.post(() -> {
                     if (bridge != null && !bridge.isPaired()) message = "Connection ended. Check the network or try a new code.";
                     stopSelf();
-                }));
+                }), () -> main.post(this::focusStatus));
                 bridge = online;
                 online.start();
             } else {

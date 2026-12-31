@@ -19,6 +19,10 @@ public final class MainActivity extends Activity {
     private Button action, copy, approve, voiceAction, locale, discover, updates;
     private boolean resumed, checking;
     private AlertDialog updateDialog;
+    private AlertDialog controlDialog;
+    private RemoteBridge asking;
+    private Button stopControl;
+    private FocusPreview focusPreview;
     private long installed;
     private String version;
     private RadioGroup modes;
@@ -158,6 +162,12 @@ public final class MainActivity extends Activity {
                 catch (ActivityNotFoundException e) { Toast.makeText(this,"Open Muzamil Mir’s AI in Chrome, tap Live and enter this code.",Toast.LENGTH_LONG).show(); }
             }
         });
+        stopControl = extra("Stop control · Keep sharing");
+        stopControl.setVisibility(View.GONE);
+        stopControl.setOnClickListener(v -> {
+            ScreenChannel current = ScreenService.active;
+            if (current instanceof RemoteBridge) ((RemoteBridge)current).focus.stop();
+        });
         action = new Button(this);
         action.setAllCaps(false);
         action.setTextSize(17);
@@ -166,6 +176,10 @@ public final class MainActivity extends Activity {
         params.topMargin = dp(26);
         action.setMinHeight(dp(56));
         body.addView(action, params);
+        focusPreview = new FocusPreview(this);
+        LinearLayout.LayoutParams previewSize = new LinearLayout.LayoutParams(-1, dp(280));
+        previewSize.topMargin = dp(18);
+        body.addView(focusPreview, previewSize);
         note = text(14, false, 0xffb5c4d9, 18);
         try {
             android.content.pm.PackageInfo app = getPackageManager().getPackageInfo(getPackageName(), 0);
@@ -298,6 +312,41 @@ public final class MainActivity extends Activity {
         pairingQr.setVisibility(View.VISIBLE);
     }
 
+    private void answer(RemoteBridge remote, boolean allow) {
+        if (remote != ScreenService.active) return;
+        boolean present = resumed && remote.present() && !getSystemService(KeyguardManager.class).isKeyguardLocked();
+        remote.focus.decide(allow && present, RemoteBridge.nowMs());
+    }
+
+    private SharedFocus.State showControl(ScreenChannel session) {
+        RemoteBridge remote = session instanceof RemoteBridge ? (RemoteBridge)session : null;
+        SharedFocus.State state = remote == null ? SharedFocus.State.VIEW : remote.focus.state();
+        boolean asked = state == SharedFocus.State.ASKED;
+        if (controlDialog != null && (!asked || asking != remote)) {
+            controlDialog.dismiss();
+            controlDialog = null;
+            asking = null;
+        }
+        if (asked && resumed && controlDialog == null && remote.present()) {
+            asking = remote;
+            controlDialog = new AlertDialog.Builder(this)
+                .setTitle("Allow shared preview control?")
+                .setMessage("Viewer " + remote.match() + " can zoom and point on the shared image for this session. "
+                    + "The last marked image will appear here. They cannot operate your other apps. "
+                    + "Stop control here or from the notification.")
+                .setNegativeButton("Deny", (d, which) -> answer(remote, false))
+                .setPositiveButton("Allow this session", (d, which) -> answer(remote, true))
+                .setOnCancelListener(d -> answer(remote, false)).create();
+            controlDialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            controlDialog.show();
+            controlDialog.getButton(AlertDialog.BUTTON_POSITIVE).setFilterTouchesWhenObscured(true);
+        }
+        boolean granted = state == SharedFocus.State.ACTIVE;
+        stopControl.setVisibility(granted ? View.VISIBLE : View.GONE);
+        focusPreview.show(granted ? remote.focus.mark() : null);
+        return state;
+    }
+
     private String previous;
     private final Runnable refresh = new Runnable() {
         public void run() {
@@ -308,7 +357,8 @@ public final class MainActivity extends Activity {
             String pin = active ? session.code() : null;
             String check = active && !session.isPaired() ? session.match() : null;
             boolean voice = active && "voice".equals(ScreenService.mode);
-            String state = active + "/" + pin + "/" + starting + "/" + waiting + ScreenService.message + selected + check + ScreenService.voiceInfo + ScreenService.speaking;
+            SharedFocus.State control = showControl(session);
+            String state = active + "/" + pin + "/" + starting + "/" + waiting + ScreenService.message + selected + check + ScreenService.voiceInfo + ScreenService.speaking + control;
             if (!state.equals(previous)) {
                 previous = state;
                 code.setVisibility(pin != null || check != null ? View.VISIBLE : View.GONE);
@@ -343,7 +393,8 @@ public final class MainActivity extends Activity {
                     note.setText("Ask from the notification. Voice pauses after silence, three answers or one minute. Tap Ask again to resume.");
                 } else if (session.remote()) {
                     title.setText(session.isPaired() ? "Sharing with " + session.match() : pin == null ? "Connecting…" : "Connect a viewer");
-                    info.setText(session.isPaired() ? "The approved viewer can see the selected screen. You can now use another app."
+                    info.setText(control == SharedFocus.State.ACTIVE ? "Preview control is on. The viewer can zoom and mark a shared image. Return here to see their last point."
+                        : session.isPaired() ? "View only. You can use another app. Return here to review any request to control the shared preview."
                         : "On the other device, open Live → Android screen → Another device. Tap Scan QR or enter the 8 digits.");
                     note.setText(session.isPaired() ? "Sharing stops on lock, disconnect or after 10 minutes." : "Only show the QR or code to your intended viewer. Both expire after 2 minutes.");
                 } else if (pin != null) {
@@ -374,9 +425,16 @@ public final class MainActivity extends Activity {
     @Override protected void onPause() {
         resumed = false;
         handler.removeCallbacks(refresh);
+        focusPreview.show(null);
+        if (controlDialog != null) {
+            controlDialog.dismiss();
+            controlDialog = null;
+            asking = null;
+        }
         super.onPause();
     }
     @Override protected void onDestroy() {
+        if (controlDialog != null) controlDialog.dismiss();
         if (updateDialog != null) updateDialog.dismiss();
         super.onDestroy();
     }

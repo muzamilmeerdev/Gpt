@@ -11,7 +11,7 @@ const downloads = [
   { name: chatName, url: chatApk, version: chatVersion, size: "513 KB", category: "ProductivityApplication",
     copy: "Ask about a PDF, get help with code and return to saved chats. This small app opens the same site using your phone’s browser." },
   { name: screenName, url: screenApk, version: screenVersion, size: "24 MB", category: "UtilitiesApplication",
-    copy: "Show your Android screen on a laptop or another phone with a QR or 8-digit code. You can also ask about an app by voice." },
+    copy: "Share by QR or 8-digit code with a laptop or another phone. Let a viewer point and zoom on the preview with your permission, or ask for help by voice." },
 ];
 
 export default function Android() {
