@@ -9,7 +9,7 @@ import { AppLinks, Credit } from "./app-tools";
 import { LiveGuide, ScreenIcon } from "./live-guide";
 import { parseDeviceLink, type ScreenDevice } from "@/lib/screen-devices";
 import { speechRecognition, type Recognition } from "./speech";
-import { appName } from "@/lib/site";
+import { appName, screenName } from "@/lib/site";
 import { GROQ_MODEL } from "@/lib/ai-models";
 import { WEB_QUERY_LIMIT } from "@/lib/web-search";
 
@@ -1052,8 +1052,8 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
                   onClick={() => { setWebSearch(!webSearch); inputRef.current?.focus(); }}>
                   <Icon name="globe" size={17} />Web search
                 </button>}
-                {hostedProvider === "groq" && <button className="live-launch" title="Share screen with Zilmivo Live"
-                  aria-label="Zilmivo Live — Share screen" aria-haspopup="dialog" disabled={uploading || loading || voiceActive}
+                {hostedProvider === "groq" && <button className="live-launch" title={`Share screen with ${screenName}`}
+                  aria-label={`Live — Share screen with ${screenName}`} aria-haspopup="dialog" disabled={uploading || loading || voiceActive}
                   onClick={() => {
                     if (speaking) { window.speechSynthesis.cancel(); setSpeaking(false); }
                     setLiveOpen(true);

@@ -17,7 +17,7 @@ export default function Privacy() {
       <h2>Messages and attachments</h2>
       <p>Regular conversations, extracted document text and attachment details are saved to your account. Uploaded files for regular chats use private storage. Files are processed when you attach them. Avoid sending confidential documents, passwords or other sensitive information.</p>
       <p>To generate replies, the app sends your prompt, relevant conversation history and supported attachment content to your selected AI provider. The shared GPT-OSS model runs on Groq. Other shared requests can pass through Vercel AI Gateway. Your provider’s data handling also applies.</p>
-      <h2>Zilmivo Live</h2>
+      <h2>{screenName}</h2>
       <p>The optional <a href="/help#android">{screenName} Android app</a> requests screen capture permission each session. Share a single app when possible. Whole-screen sharing can include notifications and private content. Copy code puts your temporary code on the clipboard.</p>
       <p>Scan QR uses the viewer’s camera to read the same temporary code. The browser processes camera images locally and discards them. Scanning stops after a match, when you leave the page, or after 90 seconds. You can enter the digits without using a camera. The sharing phone must approve the viewer either way.</p>
       <p>Show on my devices opens Chrome with the phone model and temporary pairing code in the link fragment. After confirmation the browser announces them, encrypted, through Supabase Realtime for up to two minutes. Other devices signed in to the same account can find the phone. You still approve each viewer on the sharing phone.</p>

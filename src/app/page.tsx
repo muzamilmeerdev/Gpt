@@ -4,8 +4,8 @@ import ChatClient from "./chat-client";
 import { IntroVideo } from "./intro-video";
 import { JsonLd } from "./json-ld";
 
-const description = "Ask questions about PDFs, debug code and get step-by-step screen guidance with Zilmivo AI, an AI chat app by Muzamil Ahmad Mir from Bandipora, Kashmir.";
-export const metadata = publicMetadata("/", "Zilmivo AI – AI Chat & Screen Assistant by Muzamil Ahmad Mir", description);
+const description = `Ask questions about PDFs, debug code and get step-by-step screen guidance with ${appName}, built by Muzamil Ahmad Mir from Bandipora, Kashmir.`;
+export const metadata = publicMetadata("/", `${appName} – AI Chat & Screen Assistant by Muzamil Ahmad Mir`, description);
 
 export default function Home() {
   return (

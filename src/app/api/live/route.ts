@@ -13,9 +13,9 @@ export async function POST(request: NextRequest) {
   try {
     const voice = validVoiceGrant(request.headers.get("x-zilmivo-voice") || "");
     const auth = voice ? null : await requireUser(request);
-    if (!auth && !voice) return respond({ error: "Log in again to use Zilmivo Live." }, 401);
+    if (!auth && !voice) return respond({ error: "Log in again to use Live." }, 401);
     if (request.headers.get("x-zilmivo-live") !== "1" || !request.headers.get("content-type")?.startsWith("multipart/form-data")) {
-      return respond({ error: "Use Zilmivo Live to send a frame." }, 400);
+      return respond({ error: "Use Live to send a frame." }, 400);
     }
     if (Number(request.headers.get("content-length")) > LIVE_FRAME_LIMIT + 32_768) {
       return respond({ error: "That frame is too large. Try a smaller window." }, 413);

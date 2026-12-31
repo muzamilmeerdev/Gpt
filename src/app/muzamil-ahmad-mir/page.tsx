@@ -1,12 +1,12 @@
 import Link from "next/link";
 import Image from "next/image";
 import { AppLinks } from "../app-tools";
-import { appName, author, github, nameArt, profilePath, profileUrl, publicMetadata, siteUrl } from "@/lib/site";
+import { appName, author, github, nameArt, profilePath, profileUrl, publicMetadata, screenName, siteUrl } from "@/lib/site";
 import { JsonLd } from "../json-ld";
 
 const college = "CASET College of Computer Science";
 const description = `Muzamil Ahmad Mir is a BCA student from Bandipora, Kashmir, studying at CASET College of Computer Science in Srinagar and building ${appName}.`;
-export const metadata = publicMetadata(profilePath, "Muzamil Ahmad Mir – Zilmivo AI Creator & BCA Student in Kashmir", description);
+export const metadata = publicMetadata(profilePath, `Muzamil Ahmad Mir – Creator of ${appName} & BCA Student in Kashmir`, description);
 
 export default function Profile() {
   return (
@@ -39,7 +39,7 @@ export default function Profile() {
           <span className="sr-only">{author.name}</span>
           <Image src={nameArt} alt="" width={1734} height={907} sizes="(max-width: 800px) 100vw, 840px" preload />
         </h1>
-        <p className="profile-caption">Creator of Zilmivo AI <span aria-hidden="true">✦</span> Bandipora, Kashmir</p>
+        <p className="profile-caption">Creator of {appName} <span aria-hidden="true">✦</span> Bandipora, Kashmir</p>
       </div>
       <article>
         <section className="maker-project" aria-labelledby="about-me">
@@ -62,7 +62,7 @@ export default function Profile() {
             <h2 id="project-name">{appName}</h2>
           </div>
           <div>
-            <p>With Zilmivo Live, you can share an editor window and ask what a compiler error means. On Android, you can <Link href="/help#android">ask by voice</Link> while looking at another app. Hide passwords and personal messages before you share.</p>
+            <p>With {screenName}, you can share an editor window and ask what a compiler error means. On Android, you can <Link href="/help#android">ask by voice</Link> while looking at another app. Hide passwords and personal messages before you share.</p>
             <p>For revision, attach a PDF of your notes and ask, “Can you walk me through the first example, then give me a similar problem to solve?” You can come back to a saved chat with your solution.</p>
             <p>{appName} uses Next.js and TypeScript for the app and Supabase for accounts, chat history and file storage. The source code is on GitHub.</p>
             <div className="maker-links">

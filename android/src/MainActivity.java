@@ -121,7 +121,7 @@ public final class MainActivity extends Activity {
             ScreenChannel session = ScreenService.active;
             String pin = session == null ? null : session.code();
             if (pin == null) return;
-            ClipData item = ClipData.newPlainText("Zilmivo pairing", pin);
+            ClipData item = ClipData.newPlainText(getTitle() + " pairing", pin);
             PersistableBundle flags = new PersistableBundle();
             flags.putBoolean("android.content.extra.IS_SENSITIVE", true);
             item.getDescription().setExtras(flags);
@@ -155,7 +155,7 @@ public final class MainActivity extends Activity {
             else if (session.code() != null) {
                 Intent link = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(LocalBridge.ORIGIN+"/#screen-voice-"+session.code()));
                 try { startActivity(link.setPackage("com.android.chrome")); }
-                catch (ActivityNotFoundException e) { Toast.makeText(this,"Open Zilmivo Live in Chrome and enter this code.",Toast.LENGTH_LONG).show(); }
+                catch (ActivityNotFoundException e) { Toast.makeText(this,"Open Muzamil Mir’s AI in Chrome, tap Live and enter this code.",Toast.LENGTH_LONG).show(); }
             }
         });
         action = new Button(this);
@@ -348,11 +348,11 @@ public final class MainActivity extends Activity {
                     note.setText(session.isPaired() ? "Sharing stops on lock, disconnect or after 10 minutes." : "Only show the QR or code to your intended viewer. Both expire after 2 minutes.");
                 } else if (pin != null) {
                     title.setText("Connect this phone");
-                    info.setText("Return to Zilmivo Live in Chrome. Tap Android screen and enter this code within 2 minutes. Only enter it on muzamil-chat.vercel.app.");
+                    info.setText("Open Muzamil Mir’s AI in Chrome. Tap Live → Android screen and enter this code within 2 minutes. Only enter it on muzamil-chat.vercel.app.");
                     note.setText("Waiting for Chrome. No preview is sent before pairing. Keep this app open in the background.");
                 } else {
                     title.setText("Sharing with Chrome");
-                    info.setText("Use Zilmivo Live in Chrome. For continuous guidance, open Chrome and the app you selected in split screen.");
+                    info.setText("Use Live in Muzamil Mir’s AI. For continuous guidance, open Chrome and the app you selected in split screen.");
                     note.setText("Sharing stops when you lock your phone, after 1 minute disconnected or after 10 minutes in total.");
                 }
                 action.setText(active ? "Stop sharing" : starting ? "Starting…" : "Choose screen");

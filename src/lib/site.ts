@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import releases from "../../public/android-releases.json";
 
 export const siteUrl = "https://muzamil-chat.vercel.app";
-export const appName = "Zilmivo AI";
+export const appName = releases.chat.name;
 export const profilePath = "/muzamil-ahmad-mir";
 export const profileUrl = siteUrl + profilePath;
 export const github = "https://github.com/muzamilmeerdev";
-export const chatName = releases.chat.name;
+export const chatName = appName;
 export const screenName = releases.screen.name;
 export const chatApk = "/" + releases.chat.file;
 export const chatVersion = releases.chat.version;
@@ -25,7 +25,7 @@ export function publicMetadata(path: "/" | typeof profilePath | "/help" | "/priv
   const url = siteUrl + path;
   const images = [path === profilePath
     ? { url: siteUrl + nameArt, width: 1734, height: 907, alt: `${author.name}, creator of ${appName}` }
-    : { url: siteUrl + "/zilmivo-ai.png", width: 1200, height: 630, alt: `${appName} built by ${author.name}` }];
+    : { url: siteUrl + "/opengraph-image", width: 1200, height: 630, alt: `${appName} built by ${author.name}` }];
   return {
     title: { absolute: title },
     description,

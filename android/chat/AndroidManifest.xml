@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="app.zilmivo.chat" android:versionCode="2" android:versionName="1.1">
+    package="app.zilmivo.chat" android:versionCode="3" android:versionName="1.2">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35" />
     <queries>
         <package android:name="app.zilmivo.screen"/>
@@ -13,7 +13,7 @@
     <application android:label="Muzamil Mir’s AI" android:icon="@drawable/orb" android:allowBackup="false"
         android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <meta-data android:name="asset_statements" android:resource="@string/asset_statements"/>
-        <activity android:name=".ChatActivity" android:exported="true" android:launchMode="singleTask"
+        <activity android:name=".ChatActivity" android:label="Muzamil Mir’s AI" android:exported="true" android:launchMode="singleTask"
             android:alwaysRetainTaskState="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

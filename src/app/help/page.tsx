@@ -12,7 +12,7 @@ const supportPhone = "+91 91035 94759";
 export default function Help() {
   return (
     <Guide title="Help & installation">
-      <section className="download-strip" aria-label="Zilmivo downloads">
+      <section className="download-strip" aria-label="Android downloads">
         <div><strong>{chatName} for chat</strong><p>Use your existing account for chats, files and saved history.</p>
           <a href={chatApk} download>Download chat APK</a> <WebInstall />
         </div>
@@ -24,7 +24,7 @@ export default function Help() {
       <section className="help-contact" id="contact" aria-labelledby="contact-heading" data-nosnippet="">
         <h2 id="contact-heading">Contact {author.name}</h2>
         <div className="help-actions">
-          <a href={`mailto:${supportEmail}?subject=Zilmivo%20AI%20support`}>
+          <a href={`mailto:${supportEmail}?subject=${encodeURIComponent(appName + " support")}`}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
               <rect x="2" y="4" width="20" height="16" rx="3" />
               <path d="m3 6 9 7 9-7" />
@@ -61,7 +61,7 @@ export default function Help() {
       </details>
       <section id="android">
         <h2>Live screen sharing on Android</h2>
-        <p>Zilmivo Screen is now <strong>{screenName}</strong>. Stop sharing, download the APK below and tap <strong>Update</strong> in Android. Keep the old app installed. Version {screenVersion} checks for future releases when opened, and includes a <strong>Check for updates</strong> button.</p>
+        <p>To update <strong>{screenName}</strong>, stop sharing, download the APK below and tap <strong>Update</strong> in Android. Keep the old app installed. Version {screenVersion} checks for future releases when opened and includes a <strong>Check for updates</strong> button.</p>
         <p><a href={screenApk} download>Download {screenName} {screenVersion} (Android APK, 24 MB)</a> · Android 10 or later. This app comes directly from this site, outside Google Play. Install the update on the phone you want to share.</p>
         <details open>
           <summary>How do I see my phone on a laptop or another phone?</summary>
@@ -88,7 +88,7 @@ export default function Help() {
       <h2>Working with chats</h2>
       <details>
         <summary>How do I get help with my screen?</summary>
-        <p>Sign in and select <strong>Live</strong> beside the message box. In Zilmivo Live, select <strong>Share screen</strong> and choose a tab or window. You can also use <strong>Choose screenshot</strong> on a phone or computer.</p>
+        <p>Sign in and select <strong>Live</strong> beside the message box. In {screenName}, select <strong>Share screen</strong> and choose a tab or window. You can also use <strong>Choose screenshot</strong> on a phone or computer.</p>
         <p>Hide sensitive details, choose a language and ask what you want to do. Try “Where do I change the font size?” Tap <strong>Ask</strong> to send one image. Check the suggested step and any marker on the preview. You make the clicks yourself.</p>
         <p>For automatic help, turn on <strong>Auto guide</strong> and ask your first question. On a shared screen, the app checks for changes and sends a new frame when the view settles. Enable <strong>Speak steps</strong> to listen as you work. To review a suggested click, select <strong>Show marker</strong> and then <strong>Live view</strong> to resume.</p>
         <p>You can also tap <strong>Next step</strong> manually. For screenshots, use <strong>Replace</strong> first. Dictation and reading aloud depend on your browser. Use <strong>Stop sharing</strong> or close Live to end the session.</p>

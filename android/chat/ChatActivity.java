@@ -62,8 +62,8 @@ public final class ChatActivity extends Activity {
             return false;
         }
         new AlertDialog.Builder(this)
-            .setTitle("Update your screen app?")
-            .setMessage("Zilmivo Screen is now Muzamil Mir’s Screen. Stop sharing first, then open the downloaded APK and tap Update. You can keep using chat either way.")
+            .setTitle("Update Muzamil Mir’s Screen?")
+            .setMessage("A new version is available. Stop sharing first, then open the downloaded APK and tap Update. You can keep using chat either way.")
             .setNegativeButton("Not now", (d, which) -> continueToChat(latest))
             .setOnCancelListener(d -> continueToChat(latest))
             .setPositiveButton("Download update", (d, which) -> {

@@ -7,9 +7,9 @@ self.addEventListener("fetch", event => {
   event.respondWith(fetch(request).catch(() => new Response(`<!doctype html>
     <html lang="en"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="robots" content="noindex"><title>Offline | Zilmivo AI</title>
+    <meta name="robots" content="noindex"><title>Offline | Muzamil Mir’s AI</title>
     <style>body{margin:0;background:#e0efe8;color:#103d42;display:grid;min-height:100dvh;place-items:center;font:16px/1.6 system-ui}main{max-width:24rem;padding:2rem}h1{font:2.6rem Georgia}a{display:inline-block;color:white;background:#103d42;border-radius:12px;padding:.6rem 1.4rem;text-decoration:none}</style>
-    </head><body><main><strong>Zilmivo AI</strong><h1>You’re offline.</h1>
+    </head><body><main><strong>Muzamil Mir’s AI</strong><h1>You’re offline.</h1>
     <p>Reconnect to the internet to sign in or continue chatting.</p>
     <a href="">Try again</a></main></body></html>`, {
       status: 503,

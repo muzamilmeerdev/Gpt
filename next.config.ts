@@ -8,14 +8,24 @@ const nextConfig: NextConfig = {
     "/api/upload": ["./node_modules/@napi-rs/canvas/**/*", "./node_modules/@napi-rs/canvas-*/**/*.node"],
   },
   async redirects() {
-    return [{ source: "/new-gpt.png", destination: "/zilmivo-ai.png", permanent: true }];
+    // Legacy download links were shared directly before the Android apps were renamed.
+    return [
+      { source: "/new-gpt.png", destination: "/opengraph-image", permanent: false },
+      { source: "/zilmivo-ai.png", destination: "/opengraph-image", permanent: false },
+      ...["zilmivo-ai-1.0.apk", "muzamil-mir-ai-1.1.apk"].map(file => ({
+        source: "/" + file, destination: "/" + releases.chat.file, permanent: false,
+      })),
+      ...["zilmivo-screen-1.0.apk", "zilmivo-screen-2.0.apk", "zilmivo-screen-3.0.apk", "zilmivo-screen-3.1.apk", "muzamil-mir-screen-3.2.apk"].map(file => ({
+        source: "/" + file, destination: "/" + releases.screen.file, permanent: false,
+      })),
+    ];
   },
   async headers() {
     const privatePages = ["/api/:path*", "/reset-password"].map((source) => ({
       source,
       headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
     }));
-    const downloads = [releases.chat.file, releases.screen.file, "zilmivo-ai-1.0.apk", "zilmivo-screen-3.1.apk", "zilmivo-screen-3.0.apk", "zilmivo-screen-2.0.apk", "zilmivo-screen-1.0.apk"].map(file => ({
+    const downloads = [releases.chat.file, releases.screen.file].map(file => ({
       source: "/" + file,
       headers: [
         { key: "Content-Type", value: "application/vnd.android.package-archive" },

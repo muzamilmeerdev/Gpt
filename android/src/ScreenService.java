@@ -182,7 +182,7 @@ public final class ScreenService extends Service {
             } catch (IllegalStateException ignored) { /* The old reader was resized. */ }
         }, frames);
         if (display == null) {
-            display = projection.createVirtualDisplay("Zilmivo Live", w, h, dpi,
+            display = projection.createVirtualDisplay(getApplicationInfo().loadLabel(getPackageManager()).toString(), w, h, dpi,
                     DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.getSurface(), null, main);
             if (display == null) throw new IllegalStateException();
         } else {

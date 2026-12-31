@@ -112,3 +112,7 @@
   .help-actions strong { font-size: clamp(14px, 4vw, 16px); }
 
 }
+@media (max-width: 380px) {
+  .maker-nav .maker-brand { font-size: 17px; gap: 6px; }
+  .maker-nav .maker-brand .app-mark { width: 25px; }
+}

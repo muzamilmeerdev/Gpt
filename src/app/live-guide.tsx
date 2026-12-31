@@ -35,8 +35,8 @@ function ScreenUpdateNotice() {
   return <dialog className="tool-dialog screen-update" ref={dialog} aria-labelledby="screen-release"
     onCancel={event => { event.preventDefault(); event.stopPropagation(); dismiss(); }}>
     <span className="app-mark" aria-hidden="true" />
-    <h2 id="screen-release">Still using Zilmivo Screen?</h2>
-    <p>It’s now <strong>{screenName} {screenVersion}</strong>. Update on the sharing phone to get automatic reminders for future versions.</p>
+    <h2 id="screen-release">{screenName} {screenVersion}</h2>
+    <p>Using an older version? Update on the sharing phone to get reminders for future versions.</p>
     <p>Stop sharing first. Open the downloaded APK and tap <strong>Update</strong>. Keep the old app installed.</p>
     <a href={screenApk} download className="primary-action" onClick={dismiss}>Download update · 24 MB</a>
     <button type="button" className="live-secondary" onClick={dismiss}>Not now</button>
@@ -465,11 +465,11 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
       onCancel={(event) => { event.preventDefault(); if (scanning) setScanning(false); else if (enlarged) setEnlarged(false); else onDismiss(); }}>
       <header className="live-header">
         <span className="app-mark" aria-hidden="true" />
-        <h2 id="live-title">Zilmivo Live</h2>
+        <h2 id="live-title">{screenName}</h2>
         {source && <button className="live-stop" onClick={reset}>
           {viewing ? "Disconnect" : sharing ? "Stop sharing" : "Clear session"}
         </button>}
-        <button className="icon-button" aria-label="Close Zilmivo Live" onClick={onDismiss}>×</button>
+        <button className="icon-button" aria-label={`Close ${screenName}`} onClick={onDismiss}>×</button>
       </header>
 
       <input ref={picker} type="file" hidden accept="image/png,image/jpeg,image/webp"

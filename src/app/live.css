@@ -38,6 +38,7 @@
   border-bottom: 1px solid var(--border);
 }
 .live-header h2 { font-size: 18px; letter-spacing: -.04em; font-weight: 600; margin-right: auto; }
+.live-header .live-stop, .live-header .icon-button { flex-shrink: 0; }
 .live-header .app-mark, .live-wait .app-mark { width: 30px; }
 .live-header .icon-button { font-size: 24px; }
 .live-stop {
@@ -213,6 +214,8 @@
   .live-toolbar button { padding: 7px 10px; }
 }
 @media (max-width: 420px) {
+  .live-header:has(.live-stop) .app-mark { display: none; }
+  .live-header h2 { line-height: 1.2; text-wrap: balance; }
   .composer-tools .live-launch, .composer-tools .web-search { padding-inline: 9px; gap: 4px; font-size: 12px; }
 }
 @media (max-width: 355px) {

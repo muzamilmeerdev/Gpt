@@ -3,8 +3,8 @@ import { appName, author, chatApk, chatName, chatVersion, profilePath, publicMet
 import { AppLinks, WebInstall } from "../app-tools";
 import { JsonLd } from "../json-ld";
 
-const description = `Download ${chatName} for Zilmivo AI chats and ${screenName} for Android screen sharing. Install or update both Android apps here.`;
-export const metadata = publicMetadata("/android", "Download Zilmivo AI for Android | Chat and Screen APKs", description);
+const description = `Download ${chatName} for AI chat and ${screenName} for Android screen sharing. Install or update both apps here.`;
+export const metadata = publicMetadata("/android", `Download ${chatName} and ${screenName} for Android`, description);
 
 const downloads = [
   { name: chatName, url: chatApk, version: chatVersion, size: "513 KB", category: "ProductivityApplication",
@@ -31,8 +31,8 @@ export default function Android() {
     <article>
       <header className="download-title">
         <p className="maker-label">Android 10 or later</p>
-        <h1>Zilmivo for Android</h1>
-        <p>Already have Zilmivo AI or Zilmivo Screen? Download the matching APK below, open it and tap <strong>Update</strong>. Keep your existing app installed.</p>
+        <h1>Muzamil Mir’s Android apps</h1>
+        <p>Already have one of these apps? Download its latest APK below, open it and tap <strong>Update</strong>. Keep your existing app installed.</p>
       </header>
       <div className="app-downloads">
         {downloads.map((app, index) =>
@@ -55,7 +55,7 @@ export default function Android() {
         )}
       </div>
       <div className="android-web-option"><div><strong>Prefer the website?</strong>
-        <p><Link href="/">Open Zilmivo AI</Link> in a browser or add the web app to your home screen.</p></div><WebInstall /></div>
+        <p><Link href="/">Open {appName}</Link> in a browser or add the web app to your home screen.</p></div><WebInstall /></div>
       <section className="setup-guide">
         <h2>Install and sign in</h2>
         <ol>
@@ -63,7 +63,7 @@ export default function Android() {
           <li>Open the file in Downloads. Check the app name and choose Install or Update.</li>
           <li>Open {chatName} and sign in with your existing account. Keep a browser such as Chrome installed and connect to the internet. A browser bar may appear on some devices.</li>
         </ol>
-        <p>{screenName} replaces Zilmivo Screen. It checks for new versions when you open it. You can also tap <strong>Check for updates</strong> before you start sharing.</p>
+        <p>{screenName} checks for new versions when you open it. You can also tap <strong>Check for updates</strong> before you start sharing.</p>
         <p>For screen sharing, follow the <Link href="/help#android">phone and laptop setup guide</Link>. Only the person sharing needs {screenName}.</p>
         <p>Built by <Link href={profilePath}>{author.name}</Link> in Bandipora, Kashmir.</p>
       </section>
