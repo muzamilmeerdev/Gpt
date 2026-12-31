@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { appName, author, chatApk, github, publicMetadata, screenApk, screenVersion } from "@/lib/site";
+import { appName, author, chatApk, chatName, github, publicMetadata, screenApk, screenName, screenVersion } from "@/lib/site";
 import { WebInstall } from "../app-tools";
 import { Guide } from "../guide";
 
@@ -13,10 +13,10 @@ export default function Help() {
   return (
     <Guide title="Help & installation">
       <section className="download-strip" aria-label="Zilmivo downloads">
-        <div><strong>Zilmivo AI for chat</strong><p>Use your existing account for chats, files and saved history.</p>
+        <div><strong>{chatName} for chat</strong><p>Use your existing account for chats, files and saved history.</p>
           <a href={chatApk} download>Download chat APK</a> <WebInstall />
         </div>
-        <div><strong>Zilmivo Screen</strong><p>Share an Android screen with another device or ask by voice.</p>
+        <div><strong>{screenName}</strong><p>Share an Android screen with another device or ask by voice.</p>
           <a href={screenApk} download>Download screen APK</a>
         </div>
       </section>
@@ -61,22 +61,23 @@ export default function Help() {
       </details>
       <section id="android">
         <h2>Live screen sharing on Android</h2>
-        <p><a href={screenApk} download>Download Zilmivo Screen {screenVersion} (Android APK, 24 MB)</a> · Android 10 or later. This app comes directly from this site, outside Google Play. Install the update on the phone you want to share.</p>
+        <p>Zilmivo Screen is now <strong>{screenName}</strong>. Stop sharing, download the APK below and tap <strong>Update</strong> in Android. Keep the old app installed. Version {screenVersion} checks for future releases when opened, and includes a <strong>Check for updates</strong> button.</p>
+        <p><a href={screenApk} download>Download {screenName} {screenVersion} (Android APK, 24 MB)</a> · Android 10 or later. This app comes directly from this site, outside Google Play. Install the update on the phone you want to share.</p>
         <details open>
           <summary>How do I see my phone on a laptop or another phone?</summary>
           <p>On the laptop or second phone, sign in to the website and open <strong>Live → Android screen → Another device</strong>.</p>
-          <p>On the sharing phone, open Zilmivo Screen and tap <strong>Another device → Choose screen</strong>. Pick a single app where possible. Return to Zilmivo Screen after allowing Android to share.</p>
-          <p><strong>Scan QR</strong> on the website starts the viewer’s camera. Allow camera access and point it at the QR in Zilmivo Screen 3.1. The camera stops as soon as it reads the code.</p>
+          <p>On the sharing phone, open {screenName} and tap <strong>Another device → Choose screen</strong>. Pick a single app where possible. Return to {screenName} after allowing Android to share.</p>
+          <p><strong>Scan QR</strong> on the website starts the viewer’s camera. Allow camera access and point it at the QR in {screenName}. The camera stops as soon as it reads the code.</p>
           <p><strong>Enter a code</strong> if you prefer. Type the 8 digits on the website and press <strong>Connect</strong>. Both options expire after two minutes. Only share the code with the intended viewer.</p>
-          <p>Return to Zilmivo Screen. Compare the 6 digits with the viewer and tap <strong>Numbers match · Allow viewer → Allow</strong> only if they match. Switch to the app you chose. A protected screen can appear black.</p>
+          <p>Return to {screenName}. Compare the 6 digits with the viewer and tap <strong>Numbers match · Allow viewer → Allow</strong> only if they match. Switch to the app you chose. A protected screen can appear black.</p>
           <p>To find your own devices by name, sign in to the same account on both. Tap <strong>Show on my devices</strong> on the phone and confirm <strong>Show my phone</strong> in Chrome. Keep that tab open and select the phone under <strong>My devices</strong> on the viewer.</p>
           <p><strong>Live video</strong> means a direct connection is active. If you see <strong>Preview</strong>, check that both devices have a stable connection. Try the same Wi-Fi network and start a new session. Preview updates about once per second. Remote viewing shares no sound or control.</p>
         </details>
         <details open>
           <summary>How do I ask about another app by voice?</summary>
-          <p>In Zilmivo Screen, choose <strong>Voice assistant</strong> and a spoken language. Tap <strong>Choose screen</strong> and allow the microphone, notifications and screen sharing. Choose a single app for privacy. To ask which app you’ve switched to, share the entire screen only when all visible content is safe.</p>
+          <p>In {screenName}, choose <strong>Voice assistant</strong> and a spoken language. Tap <strong>Choose screen</strong> and allow the microphone, notifications and screen sharing. Choose a single app for privacy. To ask which app you’ve switched to, share the entire screen only when all visible content is safe.</p>
           <p>Tap <strong>Enable in Chrome → Enable voice</strong> on this phone. If the code isn’t filled in, use <strong>Copy code</strong>, then paste it into <strong>Live → Android screen → Voice</strong>. Allow local access if Chrome asks.</p>
-          <p>Leave the app and Chrome in Recents. Open another app, pull down the Zilmivo Screen notification, tap <strong>Ask</strong>, close the notification shade and speak. Listen for the answer. Voice pauses on silence, after three replies or after one minute. Tap Ask to continue.</p>
+          <p>Leave the app and Chrome in Recents. Open another app, pull down the {screenName} notification, tap <strong>Ask</strong>, close the notification shade and speak. Listen for the answer. Voice pauses on silence, after three replies or after one minute. Tap Ask to continue.</p>
         </details>
         <details>
           <summary>How do I use Chrome on the same phone?</summary>

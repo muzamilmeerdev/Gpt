@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import releases from "./public/android-releases.json";
 
 const nextConfig: NextConfig = {
   // PDF.js loads native canvas bindings at runtime, outside the bundler's import graph.
@@ -14,7 +15,7 @@ const nextConfig: NextConfig = {
       source,
       headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
     }));
-    const downloads = ["zilmivo-ai-1.0.apk", "zilmivo-screen-3.1.apk", "zilmivo-screen-3.0.apk", "zilmivo-screen-2.0.apk", "zilmivo-screen-1.0.apk"].map(file => ({
+    const downloads = [releases.chat.file, releases.screen.file, "zilmivo-ai-1.0.apk", "zilmivo-screen-3.1.apk", "zilmivo-screen-3.0.apk", "zilmivo-screen-2.0.apk", "zilmivo-screen-1.0.apk"].map(file => ({
       source: "/" + file,
       headers: [
         { key: "Content-Type", value: "application/vnd.android.package-archive" },
@@ -23,7 +24,13 @@ const nextConfig: NextConfig = {
         { key: "X-Robots-Tag", value: "noindex" },
       ],
     }));
-    return [...privatePages, ...downloads];
+    return [...privatePages, ...downloads, {
+      source: "/android-releases.json",
+      headers: [
+        { key: "Cache-Control", value: "no-store" },
+        { key: "X-Robots-Tag", value: "noindex" },
+      ],
+    }];
   },
   cacheComponents: true,
   partialPrefetching: true,

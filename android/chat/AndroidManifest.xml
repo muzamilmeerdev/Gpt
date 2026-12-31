@@ -1,7 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="app.zilmivo.chat" android:versionCode="1" android:versionName="1.0">
+    package="app.zilmivo.chat" android:versionCode="2" android:versionName="1.1">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35" />
     <queries>
+        <package android:name="app.zilmivo.screen"/>
         <intent><action android:name="android.support.customtabs.action.CustomTabsService"/></intent>
         <intent>
             <action android:name="android.intent.action.VIEW"/>
@@ -9,7 +10,7 @@
             <data android:scheme="https"/>
         </intent>
     </queries>
-    <application android:label="Zilmivo AI" android:icon="@drawable/orb" android:allowBackup="false"
+    <application android:label="Muzamil Mir’s AI" android:icon="@drawable/orb" android:allowBackup="false"
         android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <meta-data android:name="asset_statements" android:resource="@string/asset_statements"/>
         <activity android:name=".ChatActivity" android:exported="true" android:launchMode="singleTask"

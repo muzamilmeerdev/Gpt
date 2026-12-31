@@ -7,7 +7,7 @@ import { speechRecognition, type Recognition } from "./speech";
 import { connectPhone, enablePhoneVoice, type PhoneSession } from "@/lib/android-screen";
 import { connectRemote } from "@/lib/remote-screen";
 import { discoverPhones, type ScreenDevice } from "@/lib/screen-devices";
-import { screenApk, screenVersion } from "@/lib/site";
+import { screenApk, screenName, screenVersion } from "@/lib/site";
 import { ScreenQrScanner } from "./screen-qr-scanner";
 
 export function ScreenIcon() {
@@ -16,6 +16,32 @@ export function ScreenIcon() {
   </svg>;
 }
 
+// Earlier sideloaded APKs cannot check for updates, and the browser has no version signal.
+// Offer the migration once on Android, before pairing or opening the camera.
+function ScreenUpdateNotice() {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!/Android/i.test(navigator.userAgent)) return;
+    const key = "screen-migration-" + screenVersion;
+    const panel = dialog.current!;
+    try { if (localStorage.getItem(key)) return; } catch { /* Storage may be blocked. */ }
+    panel.showModal();
+    return () => panel.close();
+  }, []);
+  function dismiss() {
+    try { localStorage.setItem("screen-migration-" + screenVersion, "seen"); } catch { /* Optional. */ }
+    dialog.current?.close();
+  }
+  return <dialog className="tool-dialog screen-update" ref={dialog} aria-labelledby="screen-release"
+    onCancel={event => { event.preventDefault(); event.stopPropagation(); dismiss(); }}>
+    <span className="app-mark" aria-hidden="true" />
+    <h2 id="screen-release">Still using Zilmivo Screen?</h2>
+    <p>It’s now <strong>{screenName} {screenVersion}</strong>. Update on the sharing phone to get automatic reminders for future versions.</p>
+    <p>Stop sharing first. Open the downloaded APK and tap <strong>Update</strong>. Keep the old app installed.</p>
+    <a href={screenApk} download className="primary-action" onClick={dismiss}>Download update · 24 MB</a>
+    <button type="button" className="live-secondary" onClick={dismiss}>Not now</button>
+  </dialog>;
+}
 // Draw only pixels from the selected source. No tab names, original file metadata or audio.
 function drawFrame(canvas: HTMLCanvasElement, source: HTMLVideoElement | HTMLCanvasElement | ImageBitmap) {
   const w = source instanceof HTMLVideoElement ? source.videoWidth : source.width;
@@ -66,11 +92,11 @@ function DeviceList({ phone, select, dismiss }: {
     <h3>{!attempt ? "Show this phone?" : state === "online" ? "Your phone is visible" : state === "connecting" ? "Connecting…" : "Discovery ended"}</h3>
     <div className="device-list"><strong>{phone.name}</strong><span>Pairing code · {phone.pin}</span></div>
     {!attempt ? <>
-      <p>Check this code in Zilmivo Screen. Show the phone name and temporary code to your other signed-in devices for up to two minutes. You still approve the viewer in the Android app.</p>
+      <p>Check this code in {screenName}. Show the phone name and temporary code to your other signed-in devices for up to two minutes. You still approve the viewer in the Android app.</p>
       <button className="live-primary" onClick={() => setAttempt(1)}>Show my phone</button>
     </> : state === "online" ? <>
       <p>On the other device, sign in to this same account and open <strong>Live → Android screen → Another device</strong>. Select your phone.</p>
-      <p>Once the other device shows six digits, return to <strong>Zilmivo Screen</strong> on this phone. Allow only if the numbers match.</p>
+      <p>Once the other device shows six digits, return to <strong>{screenName}</strong> on this phone. Allow only if the numbers match.</p>
     </> : state === "connecting" ? <p>Keep this page open.</p> :
       <p>Start a new session in the Android app and use its 8-digit code on the viewer.</p>}
     <button className="live-secondary" onClick={dismiss}>{attempt && state === "online" ? "Stop listing phone" : "Close"}</button>
@@ -217,7 +243,7 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
         pending.current = null;
         setChoosing(false);
         setVoiceEnabled(true);
-      }).catch(() => fail("Open Voice assistant in Zilmivo Screen on this phone. Check your code and allow local access."));
+      }).catch(() => fail(`Open Voice assistant in ${screenName} on this phone. Check your code and allow local access.`));
     } else if (phoneMode === "remote") {
       phone.current = connectRemote(code, phonePreview.current!, setComparison, ready, fail, video.current!, setStreaming);
     } else phone.current = connectPhone(pairCode, phonePreview.current!, ready, fail);
@@ -487,10 +513,11 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
           <section className={androidSetup ? "live-intro phone-setup" : "live-intro"}>
             {deviceLink ? <DeviceList phone={deviceLink} select={() => {}} dismiss={onDismiss} /> : voiceEnabled ? <>
               <h3>Voice is ready</h3>
-              <p>Switch to the app you want help with. Pull down the Zilmivo Screen notification and tap <strong>Ask</strong>. Close the notification shade and speak.</p>
+              <p>Switch to the app you want help with. Pull down the {screenName} notification and tap <strong>Ask</strong>. Close the notification shade and speak.</p>
               <p>You can leave Chrome in Recents. Tap <strong>Pause voice</strong> to stop listening or <strong>Stop sharing</strong> to end the session.</p>
               <button className="live-primary" onClick={onDismiss}>Done</button>
             </> : androidSetup ? <>
+              {!voiceLink && !choosing && !scanning && <ScreenUpdateNotice />}
               <h3>Android screen</h3>
               <div className="phone-modes" role="group" aria-label="Android connection">
                 {(["remote", "voice", "local"] as const).map(mode =>
@@ -500,13 +527,13 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
                   </button>)}
               </div>
               {scanning ? <>
-                <p>Point the camera at the QR in <strong>Zilmivo Screen</strong> on the sharing phone. Scanning happens on this device.</p>
+                <p>Point the camera at the QR in <strong>{screenName}</strong> on the sharing phone. Scanning happens on this device.</p>
                 <button className="live-secondary" onClick={() => setScanning(false)}>Stop camera and enter code</button>
               </> : comparison ? <div className="phone-check" role="status">
                 <span>Compare on both devices</span><strong>{comparison}</strong>
                 Ask the phone owner to check this number and tap Allow only if it matches.
               </div> : <>
-                <p className="phone-steps"><a download href={screenApk}>Download Zilmivo Screen {screenVersion}</a> on the sharing phone or <a href="intent://screen/#Intent;scheme=zilmivo;package=app.zilmivo.screen;end">open the app</a>.</p>
+                <p className="phone-steps"><a download href={screenApk}>Download {screenName} {screenVersion}</a> on the sharing phone or <a href="intent://screen/#Intent;scheme=zilmivo;package=app.zilmivo.screen;end">open the app</a>.</p>
                 {phoneMode === "remote" ? <>
                   <p>Choose <strong>Another device → Choose screen</strong> on the phone. Return to the app to see the QR and code.</p>
                   {!choosing && <>
@@ -533,11 +560,11 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
               {error && <p className="live-error" role="alert">{error}</p>}
               {phoneMode === "remote" && !choosing && !scanning &&
                 <DeviceList phone={null} dismiss={onDismiss} select={device => { setDeviceName(device.name); pairAndroid(device.pin); }} />}
-              {choosing ? !comparison && <p role="status">Waiting for Zilmivo Screen…</p> :
+              {choosing ? !comparison && <p role="status">Waiting for {screenName}…</p> :
                 <button className="phone-back" onClick={reset}>← Back to sharing options</button>}
             </> : <>
               <h3>Get help with what you see</h3>
-              <p>{canShare ? "Share a tab or window and ask how to do something." : "On Android, connect the Zilmivo Screen app for live help. You can also choose a screenshot on any device."}</p>
+              <p>{canShare ? "Share a tab or window and ask how to do something." : `On Android, connect the ${screenName} app for live help. You can also choose a screenshot on any device.`}</p>
               <div className="live-choices">
                 {canShare && <button className="live-primary" disabled={choosing} onClick={() => void share()}>
                   <ScreenIcon />{choosing ? "Opening…" : "Share screen"}
@@ -608,7 +635,7 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
                   <button className="live-primary" type="submit" disabled={!question.trim() || listening || choosing}>Ask →</button>}
               </div>
             </form>
-            {source === "android" && <p className="live-note">Keep Chrome and the other app visible in split screen. You can also stop sharing in Zilmivo Screen.</p>}
+            {source === "android" && <p className="live-note">Keep Chrome and the other app visible in split screen. You can also stop sharing in {screenName}.</p>}
             <p className="live-note">{sharing ? "Each check sends a fresh frame" : "Each request sends this screenshot"} and context to Groq. Hide sensitive details. Verify each step.</p>
           </section>
         )}

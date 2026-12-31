@@ -10,7 +10,9 @@ $tools = Join-Path $Sdk 'build-tools\36.0.0'
 $platform = Join-Path $Sdk 'platforms\android-35\android.jar'
 $out = Join-Path $root ('build\chat-' + [guid]::NewGuid().ToString('N'))
 $private = Join-Path $root 'data\android-signing'
-$apk = Join-Path $root 'public\zilmivo-ai-1.0.apk'
+$releases = Get-Content "$root\public\android-releases.json" -Raw | ConvertFrom-Json
+if ($releases.chat.file -ne "muzamil-mir-ai-$($releases.chat.version).apk") { throw 'Unexpected chat download name.' }
+$apk = Join-Path $root "public\$($releases.chat.file)"
 $links = Join-Path $root 'public\.well-known\assetlinks.json'
 $libs = Join-Path $root 'build\chat-libs'
 $null = New-Item -ItemType Directory -Force -Path $private,$libs,"$out\classes","$out\dex","$out\res\drawable-nodpi","$out\res\values","$out\gen","$root\public\.well-known"
@@ -28,6 +30,14 @@ $license = Get-ChatDependency 'https://www.apache.org/licenses/LICENSE-2.0.txt' 
 [IO.Compression.ZipFile]::ExtractToDirectory($core,"$out\core")
 Copy-Item -LiteralPath "$root\public\icon-192.png" -Destination "$out\res\drawable-nodpi\orb.png"
 Copy-Item -LiteralPath "$PSScriptRoot\strings.xml" -Destination "$out\res\values\strings.xml"
+$screen = $releases.screen
+if ($screen.file -notmatch '^muzamil-mir-screen-[0-9]+\.[0-9]+\.apk$') { throw 'Unexpected Screen download name.' }
+@"
+<resources>
+    <integer name="screen_build">$($screen.versionCode)</integer>
+    <string name="screen_file">$($screen.file)</string>
+</resources>
+"@ | Set-Content -LiteralPath "$out\res\values\screen.xml" -Encoding utf8NoBOM
 & "$tools\aapt2.exe" compile --dir "$out\res" -o "$out\res.zip"
 & "$tools\aapt2.exe" link -I $platform --manifest "$PSScriptRoot\AndroidManifest.xml" --java "$out\gen" -o "$out\base.apk" "$out\res.zip"
 & "$Jdk\bin\javac.exe" -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath "$tools\core-lambda-stubs.jar;$platform" -classpath "$out\browser\classes.jar;$out\core\classes.jar" -d "$out\classes" "$out\gen\app\zilmivo\chat\R.java" "$PSScriptRoot\ChatActivity.java"

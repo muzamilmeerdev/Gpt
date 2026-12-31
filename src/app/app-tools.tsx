@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { appName, author, profilePath, siteUrl } from "@/lib/site";
+import { appName, author, chatName, profilePath, siteUrl } from "@/lib/site";
 
 type InstallEvent = Event & { prompt(): Promise<unknown> };
 const Tools = createContext<{ install?: () => void; share: () => void }>({ share: () => {} });
@@ -82,7 +82,7 @@ export function AppTools({ children }: { children: React.ReactNode }) {
           <>
             <h2 id="tool-title">Install {appName}</h2>
             <p><strong>iPhone or iPad</strong> — Open this site in Safari, tap Share, then Add to Home Screen.</p>
-            <p><strong>Android</strong> — In Chrome’s menu, look for Install and create shortcut or Add to Home screen. Choose Install. You can also <a className="apk-route" href="/android">download the Zilmivo AI APK</a>.</p>
+            <p><strong>Android</strong> — In Chrome’s menu, look for Install and create shortcut or Add to Home screen. Choose Install. You can also <a className="apk-route" href="/android">download the {chatName} APK</a>.</p>
             <p><strong>Computer</strong> — Look for the install icon in Chrome or Edge’s address bar. If it’s unavailable, bookmark this page.</p>
           </>
         ) : (

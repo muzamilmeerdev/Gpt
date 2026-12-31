@@ -16,7 +16,11 @@ public final class MainActivity extends Activity {
     private LinearLayout body;
     private TextView title, info, code, note;
     private ImageView pairingQr;
-    private Button action, copy, approve, voiceAction, locale, discover;
+    private Button action, copy, approve, voiceAction, locale, discover, updates;
+    private boolean resumed, checking;
+    private AlertDialog updateDialog;
+    private long installed;
+    private String version;
     private RadioGroup modes;
     private String selected = "voice", language = "Hindi";
     private final String[] labels = {"Voice assistant", "Another device", "Chrome on this phone"};
@@ -76,7 +80,7 @@ public final class MainActivity extends Activity {
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.orb);
         body.addView(logo, dp(54), dp(54));
-        text(17, true, 0xff94c7ff, 18).setText("Zilmivo Screen");
+        text(17, true, 0xff94c7ff, 18).setText(getTitle());
         title = text(27, true, Color.WHITE, 12);
         modes = new RadioGroup(this);
         body.addView(modes);
@@ -104,7 +108,7 @@ public final class MainActivity extends Activity {
         });
         info = text(16, false, 0xffd6deed, 16);
         pairingQr = new ImageView(this);
-        pairingQr.setContentDescription("Zilmivo Screen pairing QR. The same code is below.");
+        pairingQr.setContentDescription("Screen pairing QR. The same code is below.");
         pairingQr.setVisibility(View.GONE);
         LinearLayout.LayoutParams qrLayout = new LinearLayout.LayoutParams(-2, -2);
         qrLayout.gravity = Gravity.CENTER_HORIZONTAL;
@@ -163,6 +167,13 @@ public final class MainActivity extends Activity {
         action.setMinHeight(dp(56));
         body.addView(action, params);
         note = text(14, false, 0xffb5c4d9, 18);
+        try {
+            android.content.pm.PackageInfo app = getPackageManager().getPackageInfo(getPackageName(), 0);
+            installed = app.getLongVersionCode();
+            version = app.versionName;
+        } catch (PackageManager.NameNotFoundException impossible) { throw new IllegalStateException(impossible); }
+        updates = extra("Version " + version + " · Check for updates");
+        updates.setOnClickListener(v -> checkUpdates(true));
         action.setOnClickListener(v -> {
             if (ScreenService.active != null) {
                 stopService(new Intent(this, ScreenService.class));
@@ -180,6 +191,65 @@ public final class MainActivity extends Activity {
             }
         });
         setContentView(page);
+    }
+
+    private boolean idle() {
+        return resumed && !isFinishing() && !isDestroyed() && !waiting
+            && startingUntil <= SystemClock.elapsedRealtime() && ScreenService.active == null;
+    }
+
+    private void checkUpdates(boolean manual) {
+        if (!idle() || checking || (updateDialog != null && updateDialog.isShowing())) return;
+        SharedPreferences prefs = getPreferences(MODE_PRIVATE);
+        long age = System.currentTimeMillis() - prefs.getLong("checked", 0);
+        if (!manual && age >= 0 && age < 21600000L) return;
+        checking = true;
+        updates.setEnabled(false);
+        if (manual) updates.setText("Checking for updates…");
+        new Thread(() -> {
+            try {
+                ScreenRelease release = ScreenRelease.latest();
+                handler.post(() -> checked(release, manual));
+            } catch (Exception error) {
+                handler.post(() -> checked(null, manual));
+            }
+        }, "ScreenRelease").start();
+    }
+
+    private void checked(ScreenRelease release, boolean manual) {
+        checking = false;
+        if (isDestroyed() || isFinishing()) return;
+        updates.setEnabled(true);
+        updates.setText("Version " + version + " · Check for updates");
+        if (!idle()) return;
+        if (release == null) {
+            if (manual) Toast.makeText(this, "Couldn’t check for updates. Try again when online.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        long now = System.currentTimeMillis();
+        SharedPreferences prefs = getPreferences(MODE_PRIVATE);
+        prefs.edit().putLong("checked", now).apply();
+        if (!release.shouldOffer(installed, prefs.getInt("dismissed", 0), prefs.getLong("later", 0), now, manual)) {
+            if (manual) Toast.makeText(this, "You’re up to date.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Runnable later = () -> prefs.edit().putInt("dismissed", release.code)
+            .putLong("later", System.currentTimeMillis() + 86400000L).apply();
+        updateDialog = new AlertDialog.Builder(this)
+            .setTitle("Update " + getTitle() + "?")
+            .setMessage("Version " + release.version + " is available. You have " + version
+                + ". Open the APK from Downloads and tap Update to finish.")
+            .setPositiveButton("Download update", (d, which) -> {
+                if (!idle()) return;
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(release.download))
+                        .addCategory(Intent.CATEGORY_BROWSABLE));
+                } catch (ActivityNotFoundException unavailable) {
+                    Toast.makeText(this, "Open muzamil-chat.vercel.app/android in your browser.", Toast.LENGTH_LONG).show();
+                }
+            })
+            .setNegativeButton("Not now", (d, which) -> later.run())
+            .setOnCancelListener(d -> later.run()).show();
     }
 
     private void chooseScreen() {
@@ -252,6 +322,7 @@ public final class MainActivity extends Activity {
                 voiceAction.setVisibility(voice ? View.VISIBLE : View.GONE);
                 voiceAction.setText(pin != null ? "Enable in Chrome" : ScreenService.speaking ? "Pause voice" : "Ask by voice");
                 modes.setVisibility(active ? View.GONE : View.VISIBLE);
+                updates.setVisibility(active || starting || waiting ? View.GONE : View.VISIBLE);
                 locale.setVisibility(!active && selected.equals("voice") ? View.VISIBLE : View.GONE);
                 locale.setText("Language · " + language);
                 if (!active) {
@@ -294,6 +365,19 @@ public final class MainActivity extends Activity {
             handler.postDelayed(this, 500);
         }
     };
-    @Override protected void onResume() { super.onResume(); refresh.run(); }
-    @Override protected void onPause() { handler.removeCallbacks(refresh); super.onPause(); }
+    @Override protected void onResume() {
+        super.onResume();
+        resumed = true;
+        refresh.run();
+        checkUpdates(false);
+    }
+    @Override protected void onPause() {
+        resumed = false;
+        handler.removeCallbacks(refresh);
+        super.onPause();
+    }
+    @Override protected void onDestroy() {
+        if (updateDialog != null) updateDialog.dismiss();
+        super.onDestroy();
+    }
 }

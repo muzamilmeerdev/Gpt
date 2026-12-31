@@ -10,7 +10,9 @@ $tools = Join-Path $Sdk 'build-tools\36.0.0'
 $platform = Join-Path $Sdk 'platforms\android-35\android.jar'
 $out = Join-Path $root ('build\screen-' + [guid]::NewGuid().ToString('N'))
 $private = Join-Path $root 'data\android-signing'
-$apk = Join-Path $root 'public\zilmivo-screen-3.1.apk'
+$release = (Get-Content "$root\public\android-releases.json" -Raw | ConvertFrom-Json).screen
+if ($release.file -ne "muzamil-mir-screen-$($release.version).apk") { throw 'Unexpected Screen download name.' }
+$apk = Join-Path $root "public\$($release.file)"
 $libs = Join-Path $root 'build\screen-libs'
 $null = New-Item -ItemType Directory -Force $libs
 function Get-ScreenLibrary([string]$Name, [string]$Digest) {
@@ -29,6 +31,7 @@ $aar = Get-ScreenLibrary 'io/github/webrtc-sdk/android/150.7871.10/android-150.7
 $rtc = "$out\webrtc\classes.jar"
 $key = Join-Path $private 'screen.p12'
 $pass = Join-Path $private 'screen.dpapi'
+if (!(Test-Path $key) -or !(Test-Path $pass)) { throw 'Restore the original Screen signing identity.' }
 $null = New-Item -ItemType Directory -Force -Path "$out\classes","$out\dex","$out\res\drawable-nodpi","$out\gen",$private
 Copy-Item -LiteralPath "$root\public\icon-192.png" -Destination "$out\res\drawable-nodpi\orb.png"
 Copy-Item -LiteralPath "$PSScriptRoot\res\drawable" -Destination "$out\res\drawable" -Recurse
@@ -50,15 +53,7 @@ try {
 } finally { $zip.Dispose() }
 & "$tools\zipalign.exe" -p 4 "$out\base.apk" "$out\aligned.apk"
 try {
-    if (!(Test-Path -LiteralPath $pass) -and !(Test-Path -LiteralPath $key)) {
-        $password = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
-        ConvertTo-SecureString $password -AsPlainText -Force | ConvertFrom-SecureString | Set-Content -LiteralPath $pass -NoNewline
-    }
     $env:ZILMIVO_SIGN = [Net.NetworkCredential]::new('',(Get-Content -Raw -LiteralPath $pass | ConvertTo-SecureString)).Password
-    if (!(Test-Path -LiteralPath $key)) {
-        if (Test-Path -LiteralPath $apk) { throw 'Restore the original signing key to continue.' }
-        & "$Jdk\bin\keytool.exe" -genkeypair -alias screen -keyalg RSA -keysize 3072 -validity 11000 -dname "CN=Zilmivo Screen" -keystore $key -storetype PKCS12 -storepass:env ZILMIVO_SIGN
-    }
     & "$Jdk\bin\java.exe" -jar "$tools\lib\apksigner.jar" sign --ks $key --ks-key-alias screen --ks-pass env:ZILMIVO_SIGN --out "$out\signed.apk" "$out\aligned.apk"
 } finally { $env:ZILMIVO_SIGN = $null }
 & "$Jdk\bin\java.exe" -jar "$tools\lib\apksigner.jar" verify --verbose --print-certs "$out\signed.apk"

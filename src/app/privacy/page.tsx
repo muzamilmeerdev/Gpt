@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { appName, publicMetadata } from "@/lib/site";
+import { appName, chatName, publicMetadata, screenName } from "@/lib/site";
 import { Guide } from "../guide";
 
 export const metadata = publicMetadata("/privacy", `Privacy and data controls | ${appName}`,
@@ -9,7 +9,8 @@ export default function Privacy() {
   return (
     <Guide title="Privacy & data">
       <p>{appName} runs on Vercel and uses Supabase for sign-in, saved conversations and file storage. The public website includes a creator profile. Your chat history requires a signed-in account.</p>
-      <p>The <Link href="/android">Zilmivo AI chat APK</Link> opens this website using a compatible browser on your phone. It uses that browser’s sign-in session. Signing out in the browser also signs you out in the app. The separate Zilmivo Screen app handles Android screen sharing.</p>
+      <p>The <Link href="/android">{chatName} chat APK</Link> opens this website using a compatible browser on your phone. It uses that browser’s sign-in session. Signing out in the browser also signs you out in the app. The separate {screenName} app handles Android screen sharing.</p>
+      <p>The chat APK checks the installed version of the screen companion locally. The Screen app checks this site for a public release list when opened. This check sends no screen images or pairing codes. Update reminders and dismissal preferences stay on your device. You choose whether to download and install an update.</p>
       <h2>Account and browser storage</h2>
       <p>If you choose Google sign-in, Google shares your account identifier, email address and basic profile with Supabase to sign you in. {appName} checks that your Google email is verified. Your Google password stays with Google.</p>
       <p>Supabase handles your email, display name and password sign-in. The app uses session cookies to keep you signed in and stores your theme preference in this browser. Log out in Settings when you finish on a shared device.</p>
@@ -17,7 +18,7 @@ export default function Privacy() {
       <p>Regular conversations, extracted document text and attachment details are saved to your account. Uploaded files for regular chats use private storage. Files are processed when you attach them. Avoid sending confidential documents, passwords or other sensitive information.</p>
       <p>To generate replies, the app sends your prompt, relevant conversation history and supported attachment content to your selected AI provider. The shared GPT-OSS model runs on Groq. Other shared requests can pass through Vercel AI Gateway. Your provider’s data handling also applies.</p>
       <h2>Zilmivo Live</h2>
-      <p>The optional <a href="/help#android">Zilmivo Screen Android app</a> requests screen capture permission each session. Share a single app when possible. Whole-screen sharing can include notifications and private content. Copy code puts your temporary code on the clipboard.</p>
+      <p>The optional <a href="/help#android">{screenName} Android app</a> requests screen capture permission each session. Share a single app when possible. Whole-screen sharing can include notifications and private content. Copy code puts your temporary code on the clipboard.</p>
       <p>Scan QR uses the viewer’s camera to read the same temporary code. The browser processes camera images locally and discards them. Scanning stops after a match, when you leave the page, or after 90 seconds. You can enter the digits without using a camera. The sharing phone must approve the viewer either way.</p>
       <p>Show on my devices opens Chrome with the phone model and temporary pairing code in the link fragment. After confirmation the browser announces them, encrypted, through Supabase Realtime for up to two minutes. Other devices signed in to the same account can find the phone. You still approve each viewer on the sharing phone.</p>
       <p>Another device shares a screen with one approved viewer. Supabase Realtime carries encrypted setup messages and slower preview images. Live video uses an encrypted WebRTC connection. Both devices contact Google’s STUN service to find a network route and can learn each other’s IP address. Only connect with people you trust. The viewer can save what they see. This mode sends no audio or AI requests. Chrome on this phone uses a local connection.</p>

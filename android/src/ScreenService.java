@@ -51,7 +51,7 @@ public final class ScreenService extends Service {
         PendingIntent stop = PendingIntent.getService(this, 1,
                 new Intent(this, ScreenService.class).setAction(STOP), PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder builder = new Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.screen)
-            .setContentTitle("Zilmivo Screen").setContentText(status)
+            .setContentTitle(getApplicationInfo().loadLabel(getPackageManager())).setContentText(status)
             .setVisibility(Notification.VISIBILITY_PRIVATE).setStyle(new Notification.BigTextStyle().bigText(status))
             .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true);
         if (voice != null) {

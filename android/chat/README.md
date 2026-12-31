@@ -1,8 +1,8 @@
-# Zilmivo AI for Android
+# Muzamil Mir’s AI for Android
 
 The chat APK launches https://muzamil-chat.vercel.app/ as an Android Trusted Web Activity. Authentication, file selection and chat sessions stay in the phone’s browser. A browser can show its toolbar while it verifies the site or when leaving the verified origin for sign-in. The launcher opens the same HTTPS page in a browser if it cannot start a trusted session.
 
-This app has its own package name, app icon and signing key. It can coexist with Zilmivo Screen. The chat APK declares no Android permissions. Only the companion app requests MediaProjection for Android screen sharing.
+This updates the Zilmivo AI APK in place. The chat APK declares no Android permissions. On launch it compares the companion’s installed version code locally with the Screen release bundled at build time from public/android-releases.json. It offers an optional download when the installed companion is older. Only the companion app requests MediaProjection for Android screen sharing.
 
 ## Release
 

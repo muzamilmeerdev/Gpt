@@ -80,7 +80,7 @@ export function ScreenQrScanner({ onCode, onClose }: {
                 scanned(pin);
                 return;
               }
-              setHint("Use the QR from Zilmivo Screen → Another device");
+              setHint("Use the QR from Muzamil Mir’s Screen → Another device");
             }
           }
         } catch {

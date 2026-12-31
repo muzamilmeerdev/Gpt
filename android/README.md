@@ -1,4 +1,8 @@
-# Zilmivo Screen 3.1
+# Muzamil Mir’s Screen
+
+Install this APK over Zilmivo Screen using Android’s Update option. Older builds have no release checker. The chat APK checks the installed companion version locally. Android visitors opening Live → Android screen also see a one-time migration reminder.
+
+Starting with 3.2, the app checks the public release list on resume while idle. Successful automatic checks are spaced six hours apart. Not now defers the same release for a day. Check for updates bypasses the delay. Downloads require user action and Android confirms installation.
 
 Install the signed APK on the Android 10+ phone that will share its screen. Start each session from the app and approve Android's screen capture prompt. Choose one app where possible. Share the whole screen only if you need to switch between apps and can keep notifications and other private content out of view. Protected screens may appear blank.
 
@@ -39,4 +43,9 @@ if ((Get-FileHash $json).Hash -ne '3EA61B2A06E31EDF1C91134FE9106B0EBB16628BE169F
 node --env-file=.env.local android/test/remote.mjs "$bin\java.exe"
 ```
 
-The first build generates the signing identity under the ignored data/android-signing folder. Windows DPAPI protects the password for the current user. Back up the key and password securely for updates. Never commit either. Increase versionCode and versionName and update public download paths for releases. If changing the production domain, update LocalBridge.ORIGIN and the app instructions and distribute a rebuilt APK.
+Keep the existing signing identity under the ignored data/android-signing folder. Windows DPAPI protects the password for the current user. Back up both securely. Never commit either. Update the manifest and public/android-releases.json together. Increment versionCode and use a major.minor filename. Rebuild the APK before publishing the release metadata. If changing domains, update LocalBridge.ORIGIN and the app instructions and distribute a rebuilt APK.
+
+```powershell
+& "$bin\javac.exe" -encoding UTF-8 -cp 'build/bridge-test;build/screen-libs/*' -d build/bridge-test android/src/ScreenRelease.java android/test/ReleaseTest.java
+& "$bin\java.exe" -ea -cp 'build/bridge-test;build/screen-libs/*' app.zilmivo.screen.ReleaseTest
+```

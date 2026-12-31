@@ -76,6 +76,10 @@
 .phone-back { align-self: flex-start; font-size: 14px; }
 .phone-pair { display: flex; gap: 8px; }
 .live-intro.phone-setup { gap: 12px; font-size: 14px; }
+.screen-update { border: none; max-height: 92dvh; line-height: 1.25; }
+.screen-update .app-mark { width: 42px; display: block; }
+.screen-update .primary-action { margin-top: 4px; }
+.screen-update .live-secondary { width: 100%; margin-top: 10px; }
 .pair-divider { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--muted); }
 .pair-divider::before, .pair-divider::after { content: ""; height: 1px; flex: 1; background: var(--border); }
 .qr-scanner { display: grid; justify-items: center; gap: 12px; text-align: center; font-size: 14px; width: 100%; padding-inline: 12px; }

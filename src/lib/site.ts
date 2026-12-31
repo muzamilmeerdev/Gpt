@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
+import releases from "../../public/android-releases.json";
 
 export const siteUrl = "https://muzamil-chat.vercel.app";
 export const appName = "Zilmivo AI";
 export const profilePath = "/muzamil-ahmad-mir";
 export const profileUrl = siteUrl + profilePath;
 export const github = "https://github.com/muzamilmeerdev";
-export const chatApk = "/zilmivo-ai-1.0.apk";
-export const screenVersion = "3.1";
-export const screenApk = `/zilmivo-screen-${screenVersion}.apk`;
+export const chatName = releases.chat.name;
+export const screenName = releases.screen.name;
+export const chatApk = "/" + releases.chat.file;
+export const chatVersion = releases.chat.version;
+export const screenVersion = releases.screen.version;
+export const screenApk = "/" + releases.screen.file;
 export const nameArt = "/muzamil-ahmad-mir-3d.png";
 export const author = {
   "@type": "Person",

@@ -1,6 +1,6 @@
 // Fixed loopback destination. Never accept URLs or ports from links, forms, or a paired app.
 const LOOPBACK = "http://127.0.0.1:43187/";
-const CONNECTION_ERROR = "Open Zilmivo Screen on this phone, choose a screen and allow Chrome’s local access when prompted.";
+const CONNECTION_ERROR = "Open Muzamil Mir’s Screen on this phone, choose a screen and allow Chrome’s local access when prompted.";
 type Command = "pair" | "frame" | "stop";
 
 function send(command: Command, key: string, signal: AbortSignal) {
@@ -59,7 +59,7 @@ export function connectPhone(
     if (signal.aborted) return;
     try {
       const response = await call("frame", token, 4000);
-      if (!response.ok) return end("Screen sharing ended. Start a new session in Zilmivo Screen.");
+      if (!response.ok) return end("Screen sharing ended. Start a new session in Muzamil Mir’s Screen.");
       if (response.status === 204) {
         if (Date.now() - waitingSince > 18000) return end("No preview yet. Choose a visible app and try split screen.");
       } else {
@@ -85,16 +85,16 @@ export function connectPhone(
       failures = 0;
     } catch {
       if (signal.aborted) return;
-      if (++failures >= 3) return end("Lost contact with Zilmivo Screen. Check that sharing is still on and reconnect.");
+      if (++failures >= 3) return end("Lost contact with Muzamil Mir’s Screen. Check that sharing is still on and reconnect.");
     }
     if (!signal.aborted) timer = setTimeout(nextFrame, document.hidden ? 1100 : 480);
   }
 
   async function pair() {
-    if (!/^\d{8}$/.test(code)) return end("Enter the 8 digits shown in Zilmivo Screen.");
+    if (!/^\d{8}$/.test(code)) return end("Enter the 8 digits shown in Muzamil Mir’s Screen.");
     try {
       const response = await call("pair", code, 40000);
-      if (response.status === 403) return end("That code is incorrect or already used. Check Zilmivo Screen.");
+      if (response.status === 403) return end("That code is incorrect or already used. Check Muzamil Mir’s Screen.");
       if (!response.ok) throw new Error();
       const value = await response.text();
       if (!/^[A-Za-z0-9_-]{43}$/.test(value)) throw new Error();

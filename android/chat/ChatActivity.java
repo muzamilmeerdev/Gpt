@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -46,6 +48,41 @@ public final class ChatActivity extends Activity {
         mark.setImageResource(R.drawable.orb);
         mark.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         setContentView(mark);
+        if (!offerScreenUpdate()) launchChat();
+    }
+
+    // The old companion cannot show its own prompt. Check just this one package locally.
+    private boolean offerScreenUpdate() {
+        int latest = getResources().getInteger(R.integer.screen_build);
+        SharedPreferences prefs = getPreferences(MODE_PRIVATE);
+        if (prefs.getInt("reminded", 0) == latest && System.currentTimeMillis() < prefs.getLong("later", 0)) return false;
+        try {
+            if (getPackageManager().getPackageInfo("app.zilmivo.screen", 0).getLongVersionCode() >= latest) return false;
+        } catch (PackageManager.NameNotFoundException | SecurityException missing) {
+            return false;
+        }
+        new AlertDialog.Builder(this)
+            .setTitle("Update your screen app?")
+            .setMessage("Zilmivo Screen is now Muzamil Mir’s Screen. Stop sharing first, then open the downloaded APK and tap Update. You can keep using chat either way.")
+            .setNegativeButton("Not now", (d, which) -> continueToChat(latest))
+            .setOnCancelListener(d -> continueToChat(latest))
+            .setPositiveButton("Download update", (d, which) -> {
+                Uri file = HOME.buildUpon().appendPath(getString(R.string.screen_file)).build();
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, file).addCategory(Intent.CATEGORY_BROWSABLE));
+                    finish();
+                } catch (android.content.ActivityNotFoundException unavailable) { launchChat(); }
+            }).show();
+        return true;
+    }
+
+    private void continueToChat(int latest) {
+        getPreferences(MODE_PRIVATE).edit().putInt("reminded", latest)
+            .putLong("later", System.currentTimeMillis() + 86400000L).apply();
+        launchChat();
+    }
+
+    private void launchChat() {
         try {
             String provider = CustomTabsClient.getPackageName(this, Collections.singletonList("com.android.chrome"));
             if (provider != null) bound = CustomTabsClient.bindCustomTabsService(this, provider, connection);
@@ -61,8 +98,8 @@ public final class ChatActivity extends Activity {
             startActivity(new Intent(Intent.ACTION_VIEW, HOME).addCategory(Intent.CATEGORY_BROWSABLE));
             finish();
         } catch (RuntimeException unavailable) {
-            new AlertDialog.Builder(this).setTitle("Open Zilmivo AI")
-                .setMessage("Install or enable a browser, then open Zilmivo AI again.")
+            new AlertDialog.Builder(this).setTitle("Open " + getTitle())
+                .setMessage("Install or enable a browser, then open " + getTitle() + " again.")
                 .setPositiveButton("Close", (dialog, which) -> finish())
                 .setOnCancelListener(dialog -> finish()).show();
         }

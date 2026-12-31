@@ -1,15 +1,15 @@
 import Link from "next/link";
-import { appName, author, chatApk, profilePath, publicMetadata, screenApk, screenVersion, siteUrl } from "@/lib/site";
+import { appName, author, chatApk, chatName, chatVersion, profilePath, publicMetadata, screenApk, screenName, screenVersion, siteUrl } from "@/lib/site";
 import { AppLinks, WebInstall } from "../app-tools";
 import { JsonLd } from "../json-ld";
 
-const description = "Download Zilmivo AI for Android to chat about notes and code. Use Zilmivo Screen to share your phone with a laptop or ask questions about another app by voice.";
+const description = `Download ${chatName} for Zilmivo AI chats and ${screenName} for Android screen sharing. Install or update both Android apps here.`;
 export const metadata = publicMetadata("/android", "Download Zilmivo AI for Android | Chat and Screen APKs", description);
 
 const downloads = [
-  { name: appName, url: chatApk, version: "1.0", size: "513 KB", category: "ProductivityApplication",
+  { name: chatName, url: chatApk, version: chatVersion, size: "513 KB", category: "ProductivityApplication",
     copy: "Ask about a PDF, get help with code and return to saved chats. This small app opens the same site using your phone’s browser." },
-  { name: "Zilmivo Screen", url: screenApk, version: screenVersion, size: "24 MB", category: "UtilitiesApplication",
+  { name: screenName, url: screenApk, version: screenVersion, size: "24 MB", category: "UtilitiesApplication",
     copy: "Show your Android screen on a laptop or another phone with a QR or 8-digit code. You can also ask about an app by voice." },
 ];
 
@@ -18,7 +18,7 @@ export default function Android() {
     <JsonLd data={{
       "@context": "https://schema.org",
       "@graph": downloads.map(app => ({
-        "@type": "MobileApplication", "@id": siteUrl + "/android#" + (app.name === appName ? "chat" : "screen"),
+        "@type": "MobileApplication", "@id": siteUrl + "/android#" + (app.name === chatName ? "chat" : "screen"),
         name: app.name, softwareVersion: app.version, operatingSystem: "Android 10 or later",
         description: app.copy, applicationCategory: app.category, author, downloadUrl: siteUrl + app.url,
         image: siteUrl + "/icon-512.png", offers: { "@type": "Offer", price: 0, priceCurrency: "INR" },
@@ -32,7 +32,7 @@ export default function Android() {
       <header className="download-title">
         <p className="maker-label">Android 10 or later</p>
         <h1>Zilmivo for Android</h1>
-        <p>For chat, install Zilmivo AI. You only need the second app if you want to share a phone screen.</p>
+        <p>Already have Zilmivo AI or Zilmivo Screen? Download the matching APK below, open it and tap <strong>Update</strong>. Keep your existing app installed.</p>
       </header>
       <div className="app-downloads">
         {downloads.map((app, index) =>
@@ -61,9 +61,10 @@ export default function Android() {
         <ol>
           <li>On your phone, download the APK you need. These files come directly from this site, outside Google Play.</li>
           <li>Open the file in Downloads. Check the app name and choose Install or Update.</li>
-          <li>Open Zilmivo AI and sign in with your existing account. Keep a browser such as Chrome installed and connect to the internet. A browser bar may appear on some devices.</li>
+          <li>Open {chatName} and sign in with your existing account. Keep a browser such as Chrome installed and connect to the internet. A browser bar may appear on some devices.</li>
         </ol>
-        <p>For screen sharing, follow the <Link href="/help#android">phone and laptop setup guide</Link>. Only the person sharing needs Zilmivo Screen.</p>
+        <p>{screenName} replaces Zilmivo Screen. It checks for new versions when you open it. You can also tap <strong>Check for updates</strong> before you start sharing.</p>
+        <p>For screen sharing, follow the <Link href="/help#android">phone and laptop setup guide</Link>. Only the person sharing needs {screenName}.</p>
         <p>Built by <Link href={profilePath}>{author.name}</Link> in Bandipora, Kashmir.</p>
       </section>
     </article>
