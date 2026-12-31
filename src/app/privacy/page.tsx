@@ -9,6 +9,7 @@ export default function Privacy() {
   return (
     <Guide title="Privacy & data">
       <p>{appName} runs on Vercel and uses Supabase for sign-in, saved conversations and file storage. The public website includes a creator profile. Your chat history requires a signed-in account.</p>
+      <p>The <Link href="/android">Zilmivo AI chat APK</Link> opens this website using a compatible browser on your phone. It uses that browser’s sign-in session. Signing out in the browser also signs you out in the app. The separate Zilmivo Screen app handles Android screen sharing.</p>
       <h2>Account and browser storage</h2>
       <p>If you choose Google sign-in, Google shares your account identifier, email address and basic profile with Supabase to sign you in. {appName} checks that your Google email is verified. Your Google password stays with Google.</p>
       <p>Supabase handles your email, display name and password sign-in. The app uses session cookies to keep you signed in and stores your theme preference in this browser. Log out in Settings when you finish on a shared device.</p>

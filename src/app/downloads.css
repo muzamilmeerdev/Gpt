@@ -1,0 +1,92 @@
+.login-intro .maker-signature {
+  color: #e3faff;
+  text-decoration: none;
+  display: inline-grid;
+  gap: 4px;
+}
+.maker-signature > span { font-size: 12px; letter-spacing: .03em; }
+.maker-signature strong {
+  color: #f5fbff;
+  font-size: clamp(21px, 2.4vw, 36px);
+  line-height: 1.2;
+  letter-spacing: -.045em;
+  text-shadow: 0 1px 0 #8edaf6, 0 2px 0 #3e89cf, 0 3px 0 #1551a1, 0 6px 14px #020e32;
+}
+.maker-signature strong span { color: #aef2ff; font-size: .7em; }
+.maker-signature:hover strong { color: #aef2ff; }
+.openchat-home .app-links { gap: 3px 9px; font-size: 12px; }
+.openchat-home .app-links .install-action { padding-inline: 9px; }
+
+.maker-profile { --edge: max(6vw, (100vw - 1160px)/2); }
+.profile-cover {
+  background: #02051a;
+  color: #e5f3ff;
+  margin-inline: calc(-1 * var(--edge));
+  padding-inline: var(--edge);
+  overflow: hidden;
+}
+.profile-cover .maker-nav { border-color: #314056; padding-block: 20px; }
+.profile-cover .name-sculpture { width: min(100%, 840px); margin: 0 auto; }
+.name-sculpture img {
+  width: 100%;
+  height: auto;
+  mask-image: linear-gradient(90deg, transparent, black 6%, black 94%, transparent),
+    linear-gradient(transparent,black 15%,black 86%,transparent);
+  mask-composite: intersect;
+}
+.profile-caption { text-align: center; font-size: clamp(12px, 1.1vw, 16px); color: #c8ddf3; padding-bottom: clamp(24px,3.4vw,54px); }
+.profile-caption span { color: #7be2ff; margin-inline: 10px; }
+.maker-profile .maker-project:first-child { border-top: 0; }
+.maker-profile .maker-project .maker-links a:first-child { color: var(--paper); }
+.apk-route, .web-install { text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+
+.download-title { padding: clamp(36px, 5vw, 72px) 0 34px; }
+.download-title h1 { margin-block: 16px 18px; font-size: clamp(45px, 6.4vw, 84px); }
+.download-title p:last-child { color: var(--tone); font-size: clamp(17px, 1.5vw, 20px); line-height: 1.5; max-width: 66ch; }
+.app-downloads, .download-strip { display: grid; gap: 18px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.download-card {
+  border-radius: 26px;
+  padding: clamp(24px,3.4vw,52px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  background: #e1efe9;
+}
+.download-card:first-child { background: radial-gradient(ellipse at top right, #164b81, transparent 70%), #07122b; color: white; }
+.download-card .app-mark { width: 54px; }
+.download-card h2 { font-size: clamp(38px, 3.8vw, 58px); margin-block: 32px 18px; }
+.download-card p { line-height: 1.6; max-width: 40ch; margin-bottom: 28px; font-size: 17px; }
+.download-card:first-child p { color: #dae7fa; }
+.download-card small { margin-top: 14px; font-size: 13px; }
+.android-apps .download-card a.apk-download {
+  display: inline-flex; align-items: center; gap: 10px; margin-top: auto;
+  font-size: 16px; line-height: 1.3; padding: 16px 22px; border-radius: 14px;
+  text-decoration: none; background: var(--ink); color: white;
+}
+.android-apps .download-card:first-child a.apk-download { color: #07122b; background: #aae7ff; }
+.android-apps .download-card a.apk-download:hover { opacity: .88; }
+.android-web-option { margin-block: 30px 46px; gap: 16px; padding-bottom: 28px; border-bottom: 1px solid #b9d3ca; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.android-web-option p { margin-top: 4px; color: var(--tone); }
+.web-install { min-height: 42px; color: #165a57; }
+.setup-guide { max-width: 720px; font-size: 17px; line-height: 1.6; color: var(--tone); }
+.setup-guide h2 { color: var(--ink); font-size: 42px; }
+.setup-guide ol { list-style: decimal; padding-left: 1.2em; margin-block: 22px; }
+.setup-guide li { padding-left: 4px; margin-bottom: 10px; }
+.setup-guide p { margin-bottom: 20px; }
+.download-strip > div { padding: 19px; border-radius: 15px; background: #e0efe8; }
+.guide .download-strip p { font-size: 15px; line-height: 1.45; margin: 7px 0 12px; }
+.download-strip a, .download-strip button { font-size: 14px; margin-right: 10px; }
+@media (max-width: 800px) {
+  .profile-cover .name-sculpture { width: 110%; margin-left: -5%; }
+  .profile-caption span { margin-inline: 4px; }
+  .maker-signature > span { font-size: 11px; }
+  .maker-signature strong { font-size: 20px; }
+  .openchat-home .app-links { justify-content: center; column-gap: 14px; }
+}
+@media (max-width: 700px) {
+  .app-downloads, .download-strip { grid-template-columns: 1fr; }
+  .download-card h2 { margin-block: 18px 10px; }
+  .download-card p { font-size: 16px; margin-bottom: 20px; }
+  .download-card small { font-size: 12px; }
+  .android-apps .download-card a.apk-download { width: 100%; justify-content: center; padding-inline: 12px; }
+}

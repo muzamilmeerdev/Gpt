@@ -4,8 +4,8 @@ import ChatClient from "./chat-client";
 import { IntroVideo } from "./intro-video";
 import { JsonLd } from "./json-ld";
 
-const description = `${appName} is an independent AI chat app built by Muzamil Ahmad Mir from Bandipora, Kashmir. Ask questions about your notes, work on code and revisit saved chats.`;
-export const metadata = publicMetadata("/", `${appName} – AI Chat Built by Muzamil Ahmad Mir`, description);
+const description = "Ask questions about PDFs, debug code and get step-by-step screen guidance with Zilmivo AI, an AI chat app by Muzamil Ahmad Mir from Bandipora, Kashmir.";
+export const metadata = publicMetadata("/", "Zilmivo AI – AI Chat & Screen Assistant by Muzamil Ahmad Mir", description);
 
 export default function Home() {
   return (
@@ -19,6 +19,19 @@ export default function Home() {
         description,
         author,
         inLanguage: "en",
+        mainEntity: {
+          "@type": "WebApplication",
+          "@id": siteUrl + "/#app",
+          name: appName,
+          url: siteUrl + "/",
+          image: siteUrl + "/icon-512.png",
+          author: { "@id": author["@id"] },
+          applicationCategory: "ProductivityApplication",
+          operatingSystem: "Web browser",
+          description,
+          installUrl: siteUrl + "/android",
+          featureList: ["AI chat", "PDF questions", "Coding assistance", "Screen guidance"],
+        },
       }} />
       <ChatClient>
         <section className="login-intro" aria-labelledby="site-name">
@@ -26,7 +39,10 @@ export default function Home() {
           <h1 id="site-name"><span className="app-mark" aria-hidden="true" />{appName}</h1>
           <p className="intro-question">What are you<br />curious about?</p>
           <footer>
-            Built by <Link href={profilePath}>{author.name} <span aria-hidden="true">↗</span></Link><span className="intro-place"> · Bandipora, Kashmir</span>
+            <Link className="maker-signature" href={profilePath}>
+              <span>Built by · Bandipora, Kashmir</span>
+              <strong>{author.name} <span aria-hidden="true">↗</span></strong>
+            </Link>
           </footer>
         </section>
       </ChatClient>

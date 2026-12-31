@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { appName, author, github, publicMetadata } from "@/lib/site";
+import { appName, author, chatApk, github, publicMetadata, screenApk } from "@/lib/site";
+import { WebInstall } from "../app-tools";
 import { Guide } from "../guide";
 
 export const metadata = publicMetadata("/help", `Help and installation | ${appName}`,
@@ -11,10 +12,19 @@ const supportPhone = "+91 91035 94759";
 export default function Help() {
   return (
     <Guide title="Help & installation">
+      <section className="download-strip" aria-label="Zilmivo downloads">
+        <div><strong>Zilmivo AI for chat</strong><p>Use your existing account for chats, files and saved history.</p>
+          <a href={chatApk} download>Download chat APK</a> <WebInstall />
+        </div>
+        <div><strong>Zilmivo Screen</strong><p>Share an Android screen with another device or ask by voice.</p>
+          <a href={screenApk} download>Download screen APK</a>
+        </div>
+      </section>
+      <p><Link href="/android">Compare apps and see Android installation steps →</Link></p>
       <section className="help-contact" id="contact" aria-labelledby="contact-heading" data-nosnippet="">
         <h2 id="contact-heading">Contact {author.name}</h2>
         <div className="help-actions">
-          <a href={`mailto:${supportEmail}?subject=New%20GPT%20support`}>
+          <a href={`mailto:${supportEmail}?subject=Zilmivo%20AI%20support`}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
               <rect x="2" y="4" width="20" height="16" rx="3" />
               <path d="m3 6 9 7 9-7" />
@@ -34,7 +44,7 @@ export default function Help() {
       <p>{appName} is an independent AI chat app for studying, writing and programming. You need an internet connection to sign in and chat.</p>
       <details open>
         <summary>How do I install {appName}?</summary>
-        <p>Choose <strong>Install</strong> at the bottom of this page. If your browser doesn’t offer an install prompt, open the site in Safari on iPhone and choose Share → Add to Home Screen. On Android, look in the Chrome menu for Add to Home screen.</p>
+        <p>Choose <strong>Install web app</strong> above. On Android, you can also open Chrome’s menu, select Install and create shortcut or Add to Home screen, then Install. On iPhone, open the site in Safari and choose Share → Add to Home Screen.</p>
       </details>
       <details>
         <summary>How do I sign in or reset my password?</summary>
@@ -49,10 +59,9 @@ export default function Help() {
         <summary>Why didn’t the AI reply?</summary>
         <p>Check your connection first. Select the model name to open Settings and check the provider and model. Shared access has a usage limit. If you use a personal key, check its permissions and available credit with your provider. Keep keys out of chat messages.</p>
       </details>
-      <h2>Working with chats</h2>
       <section id="android">
         <h2>Live screen sharing on Android</h2>
-        <p><a href="/zilmivo-screen-3.0.apk" download>Download Zilmivo Screen 3.0 (Android APK, 24 MB)</a> · Android 10 or later. This app comes directly from this site, outside Google Play. Install the update on the phone you want to share. Sign in to Zilmivo in Chrome first.</p>
+        <p><a href={screenApk} download>Download Zilmivo Screen 3.0 (Android APK, 24 MB)</a> · Android 10 or later. This app comes directly from this site, outside Google Play. Install the update on the phone you want to share. Sign in to Zilmivo in Chrome first.</p>
         <details open>
           <summary>How do I see my phone on a laptop or another phone?</summary>
           <p>On the viewer, open <strong>Live → Android screen → Another device</strong>. The viewer only needs the website.</p>
@@ -74,6 +83,7 @@ export default function Help() {
         </details>
         <p>Use <strong>Stop sharing</strong> in the Android app or notification. Locking the screen ends the session. All modes stop after ten minutes. Some protected screens appear blank.</p>
       </section>
+      <h2>Working with chats</h2>
       <details>
         <summary>How do I get help with my screen?</summary>
         <p>Sign in and select <strong>Live</strong> beside the message box. In Zilmivo Live, select <strong>Share screen</strong> and choose a tab or window. You can also use <strong>Choose screenshot</strong> on a phone or computer.</p>

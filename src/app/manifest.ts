@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     name: appName,
     short_name: appName,
-    description: "AI chat for study, writing and code. Built by Muzamil Ahmad Mir.",
+    description: "Chat about PDFs, debug code and get live screen guidance. Built by Muzamil Ahmad Mir in Bandipora, Kashmir.",
     lang: "en",
     start_url: "/",
     scope: "/",
@@ -20,6 +20,7 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icon-maskable.png?v=2", type: "image/png", sizes: "512x512", purpose: "maskable" },
     ],
     shortcuts: [
+      { name: "Android apps", url: "/android" },
       { name: "Help and installation", url: "/help" },
       { name: "About Muzamil Ahmad Mir", url: "/muzamil-ahmad-mir" },
     ],

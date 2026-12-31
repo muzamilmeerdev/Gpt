@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.zilmivo.chat",
+      "sha256_cert_fingerprints": [
+        "D1:48:2C:D4:B4:38:5C:FC:5F:A4:B3:06:47:51:97:98:1A:F6:1B:C4:00:0B:8B:1D:F5:51:79:42:05:54:04:53"
+      ]
+    }
+  }
+]

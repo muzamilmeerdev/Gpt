@@ -82,7 +82,7 @@ export function AppTools({ children }: { children: React.ReactNode }) {
           <>
             <h2 id="tool-title">Install {appName}</h2>
             <p><strong>iPhone or iPad</strong> — Open this site in Safari, tap Share, then Add to Home Screen.</p>
-            <p><strong>Android</strong> — Open the Chrome menu and choose Add to Home screen or Install app.</p>
+            <p><strong>Android</strong> — In Chrome’s menu, look for Install and create shortcut or Add to Home screen. Choose Install. You can also <a className="apk-route" href="/android">download the Zilmivo AI APK</a>.</p>
             <p><strong>Computer</strong> — Look for the install icon in Chrome or Edge’s address bar. If it’s unavailable, bookmark this page.</p>
           </>
         ) : (
@@ -98,12 +98,19 @@ export function AppTools({ children }: { children: React.ReactNode }) {
   );
 }
 
+export function WebInstall() {
+  const { install } = useContext(Tools);
+  if (!install) return <span className="installed-label">Web app installed</span>;
+  return <button type="button" className="web-install" onClick={install}>Install web app</button>;
+}
+
 export function AppLinks({ fromChat = false }: { fromChat?: boolean }) {
   const { install, share } = useContext(Tools);
   const target = fromChat ? "_blank" : undefined;
   return (
     <nav className="app-links" aria-label="App links">
       <Link href="/help" target={target} rel="noopener">Help</Link>
+      <Link href="/android" target={target} rel="noopener">Android APK</Link>
       <Link href="/privacy" target={target} rel="noopener">Privacy</Link>
       <button type="button" onClick={share}>Share app</button>
       {install && <button type="button" className="install-action" onClick={install}>

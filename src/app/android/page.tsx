@@ -1,0 +1,72 @@
+import Link from "next/link";
+import { appName, author, chatApk, profilePath, publicMetadata, screenApk, siteUrl } from "@/lib/site";
+import { AppLinks, WebInstall } from "../app-tools";
+import { JsonLd } from "../json-ld";
+
+const description = "Download Zilmivo AI for Android to chat about notes and code. Use Zilmivo Screen to share your phone with a laptop or ask questions about another app by voice.";
+export const metadata = publicMetadata("/android", "Download Zilmivo AI for Android | Chat and Screen APKs", description);
+
+const downloads = [
+  { name: appName, url: chatApk, version: "1.0", size: "513 KB", category: "ProductivityApplication",
+    copy: "Ask about a PDF, get help with code and return to saved chats. This small app opens the same site using your phone’s browser." },
+  { name: "Zilmivo Screen", url: screenApk, version: "3.0", size: "24 MB", category: "UtilitiesApplication",
+    copy: "Show your Android screen on a laptop or another phone. You can also ask about an app by voice and hear an answer while you use it." },
+];
+
+export default function Android() {
+  return <main className="maker android-apps">
+    <JsonLd data={{
+      "@context": "https://schema.org",
+      "@graph": downloads.map(app => ({
+        "@type": "MobileApplication", "@id": siteUrl + "/android#" + (app.name === appName ? "chat" : "screen"),
+        name: app.name, softwareVersion: app.version, operatingSystem: "Android 10 or later",
+        description: app.copy, applicationCategory: app.category, author, downloadUrl: siteUrl + app.url,
+        image: siteUrl + "/icon-512.png", offers: { "@type": "Offer", price: 0, priceCurrency: "INR" },
+      })),
+    }} />
+    <header className="maker-nav">
+      <Link className="maker-brand" href="/"><span className="app-mark" aria-hidden="true"/>{appName}</Link>
+      <Link href="/help">Help →</Link>
+    </header>
+    <article>
+      <header className="download-title">
+        <p className="maker-label">Android 10 or later</p>
+        <h1>Zilmivo for Android</h1>
+        <p>For chat, install Zilmivo AI. You only need the second app if you want to share a phone screen.</p>
+      </header>
+      <div className="app-downloads">
+        {downloads.map((app, index) =>
+          <section className="download-card" key={app.url} id={index ? "screen" : "chat"}>
+            {index === 0 ? <span className="app-mark" aria-hidden="true" /> :
+              <svg width="54" height="54" viewBox="0 0 48 48" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden="true">
+                <rect x="4" y="6" width="37" height="26" rx="4" /><path d="M21 32v7m-10 0h15M17 23l5-5 5 5m-5-5v10" strokeLinecap="round" strokeLinejoin="round"/>
+                <rect x="30" y="21" width="14" height="23" rx="3" fill="#e1efe9"/><path d="M35 40h4" strokeLinecap="round"/>
+              </svg>}
+            <h2>{app.name}</h2>
+            <p>{app.copy}</p>
+            <a className="apk-download" href={app.url} download>
+              <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/>
+              </svg>
+              {index ? "Download screen APK" : "Download chat APK"}
+            </a>
+            <small>Version {app.version} · {app.size} · Free download</small>
+          </section>
+        )}
+      </div>
+      <div className="android-web-option"><div><strong>Prefer the website?</strong>
+        <p><Link href="/">Open Zilmivo AI</Link> in a browser or add the web app to your home screen.</p></div><WebInstall /></div>
+      <section className="setup-guide">
+        <h2>Install and sign in</h2>
+        <ol>
+          <li>On your phone, download the APK you need. These files come directly from this site, outside Google Play.</li>
+          <li>Open the file in Downloads. Check the app name and choose Install or Update.</li>
+          <li>Open Zilmivo AI and sign in with your existing account. Keep a browser such as Chrome installed and connect to the internet. A browser bar may appear on some devices.</li>
+        </ol>
+        <p>For screen sharing, follow the <Link href="/help#android">phone and laptop setup guide</Link>. Only the person sharing needs Zilmivo Screen.</p>
+        <p>Built by <Link href={profilePath}>{author.name}</Link> in Bandipora, Kashmir.</p>
+      </section>
+    </article>
+    <AppLinks />
+  </main>;
+}

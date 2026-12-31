@@ -73,8 +73,7 @@
   font: 400 clamp(46px, 5.1vw, 82px)/.99 Georgia, "Times New Roman", serif;
   letter-spacing: -.057em;
 }
-.maker-art { background: #e0efe8 url("/lake.svg") center bottom / cover no-repeat; }
-.maker-bio p:last-child, .maker-project > div:last-child > p {
+.maker-project > div:last-child > p {
   font-size: clamp(16px, 1.2vw, 19px);
   line-height: 1.62;
   color: var(--tone);
@@ -133,10 +132,8 @@
 .maker { min-height: 100dvh; padding: 0 max(6vw, (100vw - 1160px)/2) 60px; }
 .maker-nav, .maker-links { display: flex; align-items: center; justify-content: space-between; }
 .maker-nav { padding: 28px 0; border-bottom: 1px solid #b9d3ca; }
-.maker-hero, .maker-project { display: grid; gap: 6vw; grid-template-columns: 1fr 1.1fr; padding-block: clamp(40px, 6vw, 82px); }
-.maker-hero { align-items: center; }
+.maker-project { display: grid; gap: 6vw; grid-template-columns: 1fr 1.1fr; padding-block: clamp(40px, 6vw, 82px); }
 .maker h1 { margin: 22px 0 26px; font-size: clamp(54px, 6.5vw, 96px); }
-.maker-art { aspect-ratio: 1.2; border-radius: 55% 55% 16px 16px / 64% 64% 16px 16px; }
 .maker-label { text-transform: uppercase; font-size: 12px; letter-spacing: .17em; font-weight: 700; color: var(--tone); }
 .maker-project { border-top: 1px solid #b9d3ca; }
 .maker h2 { margin-top: 14px; font-size: clamp(42px, 4vw, 60px); }
@@ -144,7 +141,7 @@
 .maker-links { flex-wrap: wrap; justify-content: flex-start; gap: 22px; margin-top: 30px; font-size: 15px; }
 .maker .maker-links a:first-child { border-radius: 10px; display: inline-flex; align-items: center; gap: 16px; padding-inline: 20px; text-decoration: none; }
 @media (max-width: 800px) {
-  .auth-page.openchat-home, .maker-hero, .maker-project { grid-template-columns: minmax(0, 1fr); }
+  .auth-page.openchat-home, .maker-project { grid-template-columns: minmax(0, 1fr); }
   .auth-page.openchat-home { align-content: start; gap: 0; }
   .login-intro {
     --inset: clamp(16px, 4vw, 24px);
@@ -164,5 +161,4 @@
   .openchat-home .auth-card > p { margin-bottom: 18px; }
   .openchat-home .auth-card form { gap: 12px; }
   .openchat-home .auth-card input { font-size: 16px; }
-  .maker-art { aspect-ratio: 1.7; border-radius: 20px; }
 }

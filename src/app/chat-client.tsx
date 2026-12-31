@@ -797,7 +797,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
         {children}
         <section className="auth-card" aria-labelledby="auth-heading" aria-busy={authLoading}>
           <h2 id="auth-heading">{authMode === "login" ? "Welcome back" : authMode === "signup" ? "Create your account" : "Reset your password"}</h2>
-          <p>{authMode === "login" ? `Log in to continue to ${appName}` : authMode === "signup" ? "Your chats sync securely to your account" : "We’ll email you a secure reset link"}</p>
+          <p>{authMode === "login" ? "Ask AI about a PDF, debug code or get help with what’s on your screen. Log in to start." : authMode === "signup" ? "Your chats sync securely to your account" : "We’ll email you a secure reset link"}</p>
           {googleEnabled && authMode !== "forgot" && (
             <>
               <form method="post" action="/api/auth/google">

@@ -4,6 +4,7 @@ import { AppTools } from "./app-tools";
 import "./globals.css";
 import "./public.css";
 import "./brand.css";
+import "./downloads.css";
 import "./chat.css";
 import "./live.css";
 

@@ -5,6 +5,9 @@ export const appName = "Zilmivo AI";
 export const profilePath = "/muzamil-ahmad-mir";
 export const profileUrl = siteUrl + profilePath;
 export const github = "https://github.com/muzamilmeerdev";
+export const chatApk = "/zilmivo-ai-1.0.apk";
+export const screenApk = "/zilmivo-screen-3.0.apk";
+export const nameArt = "/muzamil-ahmad-mir-3d.png";
 export const author = {
   "@type": "Person",
   "@id": profileUrl + "#person",
@@ -13,13 +16,16 @@ export const author = {
   sameAs: [github],
 };
 
-export function publicMetadata(path: "/" | typeof profilePath | "/help" | "/privacy", title: string, description: string): Metadata {
+export function publicMetadata(path: "/" | typeof profilePath | "/help" | "/privacy" | "/android", title: string, description: string): Metadata {
   const url = siteUrl + path;
-  const images = [{ url: siteUrl + "/zilmivo-ai.png", width: 1200, height: 630, alt: `${appName} built by ${author.name}` }];
+  const images = [path === profilePath
+    ? { url: siteUrl + nameArt, width: 1734, height: 907, alt: `${author.name}, creator of ${appName}` }
+    : { url: siteUrl + "/zilmivo-ai.png", width: 1200, height: 630, alt: `${appName} built by ${author.name}` }];
   return {
     title: { absolute: title },
     description,
     alternates: { canonical: url },
+    robots: { index: true, follow: true, googleBot: { "max-image-preview": "large" } },
     openGraph: {
       type: path === profilePath ? "profile" : "website",
       siteName: appName, locale: "en_IN", url, title, description, images,

@@ -14,14 +14,16 @@ const nextConfig: NextConfig = {
       source,
       headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
     }));
-    return [...privatePages, {
-      source: "/zilmivo-screen-3.0.apk",
+    const downloads = ["zilmivo-ai-1.0.apk", "zilmivo-screen-3.0.apk", "zilmivo-screen-2.0.apk", "zilmivo-screen-1.0.apk"].map(file => ({
+      source: "/" + file,
       headers: [
         { key: "Content-Type", value: "application/vnd.android.package-archive" },
-        { key: "Content-Disposition", value: 'attachment; filename="zilmivo-screen-3.0.apk"' },
+        { key: "Content-Disposition", value: `attachment; filename="${file}"` },
         { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "X-Robots-Tag", value: "noindex" },
       ],
-    }];
+    }));
+    return [...privatePages, ...downloads];
   },
   cacheComponents: true,
   partialPrefetching: true,
