@@ -575,7 +575,7 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
               </div>
             </>}
             {!androidSetup && error && <p className="live-error" role="alert">{error}</p>}
-            <p className="live-note">{voiceEnabled || (androidSetup && phoneMode === "voice") ? "When you ask, Android handles speech and Zilmivo sends a screen image and your words to Groq." : deviceLink || (androidSetup && phoneMode === "remote") ? "View only. Connect with someone you trust. Direct video can reveal your IP address to the other device." : "Questions and Auto guide send images and context to Groq. Hide sensitive details before sharing."}</p>
+            <p className="live-note">{voiceEnabled || (androidSetup && phoneMode === "voice") ? `When you ask, Android handles speech and ${screenName} sends a screen image and your words to Groq.` : deviceLink || (androidSetup && phoneMode === "remote") ? "View only. Connect with someone you trust. Direct video can reveal your IP address to the other device." : "Questions and Auto guide send images and context to Groq. Hide sensitive details before sharing."}</p>
           </section>
         ) : viewing ? (
           <section className="live-guide">
