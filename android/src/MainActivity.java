@@ -15,7 +15,7 @@ public final class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private LinearLayout body;
     private TextView title, info, code, note;
-    private Button action, copy, approve, voiceAction, locale;
+    private Button action, copy, approve, voiceAction, locale, discover;
     private RadioGroup modes;
     private String selected = "voice", language = "Hindi";
     private final String[] labels = {"Voice assistant", "Another device", "Chrome on this phone"};
@@ -116,6 +116,16 @@ public final class MainActivity extends Activity {
             getSystemService(ClipboardManager.class).setPrimaryClip(item);
             Toast.makeText(this, "Code copied", Toast.LENGTH_SHORT).show();
         });
+        discover = extra("Show on my devices");
+        discover.setOnClickListener(v -> {
+            ScreenChannel session = ScreenService.active;
+            String pin = session == null ? null : session.code();
+            if (pin == null || !session.remote() || session.match() != null) return;
+            String name = android.net.Uri.encode(Build.MODEL);
+            Intent link = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(LocalBridge.ORIGIN + "/#screen-device-" + pin + "/" + name));
+            try { startActivity(link.setPackage("com.android.chrome")); }
+            catch (ActivityNotFoundException e) { Toast.makeText(this, "Enter this code on the other device instead.",Toast.LENGTH_LONG).show(); }
+        });
         approve = extra("Numbers match · Allow viewer");
         approve.setOnClickListener(v -> {
             ScreenChannel s = ScreenService.active;
@@ -214,6 +224,7 @@ public final class MainActivity extends Activity {
                 code.setVisibility(pin != null || check != null ? View.VISIBLE : View.GONE);
                 code.setText(check != null ? check : pin != null ? pin.substring(0,4) + " " + pin.substring(4) : "");
                 copy.setVisibility(pin != null && check == null ? View.VISIBLE : View.GONE);
+                discover.setVisibility(pin != null && check == null && session.remote() ? View.VISIBLE : View.GONE);
                 approve.setVisibility(check != null ? View.VISIBLE : View.GONE);
                 voiceAction.setVisibility(voice ? View.VISIBLE : View.GONE);
                 voiceAction.setText(pin != null ? "Enable in Chrome" : ScreenService.speaking ? "Pause voice" : "Ask by voice");
@@ -223,7 +234,7 @@ public final class MainActivity extends Activity {
                 if (!active) {
                     title.setText("How can I help?");
                     info.setText(selected.equals("voice") ? "Ask from the notification while using other apps. Each question sends one screen image and the transcript to Groq. Android speech services may process your audio online."
-                      : selected.equals("remote") ? "Show your screen to one person on another phone or computer. They can see or save everything you share. Choose a single app whenever possible."
+                      : selected.equals("remote") ? "Share live video with one phone or computer. A direct connection can reveal your IP to that viewer. They can save what you show. Choose one app whenever possible."
                       : "Show the screen in Chrome on this phone. Use split screen with the selected app.");
                     note.setText(ScreenService.message.isEmpty()
                         ? "Hide private messages, passwords and codes. You can stop here or from the notification at any time."
@@ -239,7 +250,7 @@ public final class MainActivity extends Activity {
                 } else if (session.remote()) {
                     title.setText(session.isPaired() ? "Sharing with " + session.match() : pin == null ? "Connecting…" : "Connect a viewer");
                     info.setText(session.isPaired() ? "The approved viewer can see the selected screen. You can now use another app."
-                        : "On the other phone or laptop, open Zilmivo Live → Android screen → Another device. Enter this code there.");
+                        : "On the laptop or other phone, open Live → Android screen → Another device. Enter the code or tap Show on my devices here if both are signed into the same account.");
                     note.setText(session.isPaired() ? "Sharing stops on lock, disconnect or after 10 minutes." : "Share this code only with the intended viewer. It expires after 2 minutes.");
                 } else if (pin != null) {
                     title.setText("Connect this phone");

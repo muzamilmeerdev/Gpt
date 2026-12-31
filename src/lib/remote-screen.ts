@@ -20,7 +20,7 @@ export async function createViewer(topic: string) {
     const digits = new DataView(await derive("compare")).getUint32(0) & 0x7fffffff;
     return {
       number: String(digits % 1000000).padStart(6, "0"),
-      async seal(command: "ready" | "stop") {
+      async seal(command: string) {
         const iv = new Uint8Array(12);
         new DataView(iv.buffer).setUint32(8, ++sent);
         const body = await subtle.encrypt({ name: "AES-GCM", iv }, control, encode(command));
@@ -47,6 +47,7 @@ type Link = Awaited<ReturnType<Awaited<ReturnType<typeof createViewer>>["exchang
 export function connectRemote(
   pin: string, canvas: HTMLCanvasElement, match: (value: string) => void,
   onReady: () => void, onEnd: (reason: string) => void,
+  video?: HTMLVideoElement, onVideo?: (streaming: boolean) => void,
 ) {
   const topic = "realtime:zilmivo-v2-" + pin;
   const started = Date.now();
@@ -56,6 +57,11 @@ export function connectRemote(
   let link: Link | undefined;
   let timer: ReturnType<typeof setInterval>;
   let streamNumber = 0;
+  let direct: RTCPeerConnection | undefined;
+  let canStream = !!video && typeof RTCPeerConnection !== "undefined";
+  let streaming = false;
+  const candidates: RTCIceCandidateInit[] = [];
+  let sending = Promise.resolve(), receiving = Promise.resolve();
 
   function emit(event: string, payload: object) {
     if (socket?.readyState !== WebSocket.OPEN) return;
@@ -64,10 +70,84 @@ export function connectRemote(
   function publish(event: string, payload: object) {
     emit("broadcast", { type: "broadcast", event, payload });
   }
+  // Keep ICE, descriptions and heartbeats in order even if WebCrypto completes out of order.
+  function control(data: string) {
+    sending = sending.then(async () => {
+      if (!link || stopped) return;
+      const packet = await link.seal(data);
+      if (!stopped) publish("control", { packet });
+    }).catch(() => end("The connection was interrupted."));
+    return sending;
+  }
+  function closeVideo() {
+    canStream = false;
+    const old = direct;
+    direct = undefined;
+    old?.close();
+    if (video) {
+      video.onplaying = null;
+      video.srcObject = null;
+    }
+    if (!stopped && streaming) onVideo?.(false);
+    streaming = false;
+  }
+  function fallback() {
+    if (!canStream || stopped) return;
+    closeVideo();
+    void control("fallback");
+  }
+  function firstFrame() {
+    const first = !last;
+    last = Date.now();
+    if (first) onReady();
+  }
+  async function signal(data: Uint8Array) {
+    if (!video || !canStream || stopped) return;
+    try {
+      const msg = JSON.parse(new TextDecoder().decode(data));
+      if (typeof msg.ice === "string") {
+        const ice = { candidate: msg.ice, sdpMid: msg.mid, sdpMLineIndex: msg.line };
+        if (direct?.remoteDescription) await direct.addIceCandidate(ice).catch(() => {});
+        else if (candidates.length < 64) candidates.push(ice);
+        return;
+      }
+      if (direct || typeof msg.offer !== "string" || msg.offer.length > 32000) return;
+      const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+      direct = pc;
+      pc.onconnectionstatechange = () => {
+        if (pc === direct && ["failed", "disconnected", "closed"].includes(pc.connectionState)) fallback();
+      };
+      pc.onicecandidate = ({ candidate }) => {
+        if (pc === direct && candidate) void control(JSON.stringify({
+          ice: candidate.candidate, mid: candidate.sdpMid ?? "0", line: candidate.sdpMLineIndex ?? 0,
+        }));
+      };
+      pc.ontrack = ({ track }) => {
+        if (pc !== direct || track.kind !== "video") return;
+        video.muted = true;
+        video.onplaying = () => {
+          if (pc !== direct || stopped || streaming) return;
+          streaming = true;
+          onVideo?.(true);
+          firstFrame();
+          void control("playing");
+        };
+        track.onended = () => { if (pc === direct) fallback(); };
+        video.srcObject = new MediaStream([track]);
+        void video.play().catch(() => { if (pc === direct) fallback(); });
+      };
+      await pc.setRemoteDescription({ type: "offer", sdp: msg.offer });
+      for (const ice of candidates.splice(0)) await pc.addIceCandidate(ice).catch(() => {});
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      if (pc === direct) await control(JSON.stringify({ answer: answer.sdp }));
+    } catch { fallback(); }
+  }
   function stop() {
     if (stopped) return;
     stopped = true;
     clearInterval(timer);
+    closeVideo();
     canvas.width = 0;
     if (link && socket?.readyState === WebSocket.OPEN) {
       void link.seal("stop").then(packet => publish("control", { packet })).catch(() => {}).finally(() => socket?.close());
@@ -80,9 +160,11 @@ export function connectRemote(
   }
   async function show(data: Uint8Array<ArrayBuffer>) {
     if (stopped) return;
+    if (data[0] === 123) return signal(data);
     if (data.byteLength < 20) {
       const command = new TextDecoder().decode(data);
       if (command === "stop") end();
+      if (command === "fallback") closeVideo();
       if (command === "live" && last) last = Date.now();
       return;
     }
@@ -96,9 +178,7 @@ export function connectRemote(
         canvas.height = image.height;
       }
       canvas.getContext("2d")!.drawImage(image, 0, 0);
-      const first = !last;
-      last = Date.now();
-      if (first) onReady();
+      firstFrame();
     } finally { image.close(); }
   }
   async function connect() {
@@ -129,12 +209,17 @@ export function connectRemote(
           exchanging = true;
           try {
             link = await viewer.exchange(payload.key);
-            const packet = await link.seal("ready");
+            if (canStream) await control("video");
+            await control("ready");
             if (stopped) return;
-            publish("control", { packet });
             match(link.number);
           } finally { exchanging = false; }
-        } else if (event === "screen" && link) await show(await link.open(payload.packet));
+        } else if (event === "screen" && link) {
+          const active = link;
+          receiving = receiving.then(async () => {
+            if (!stopped) await show(await active.open(payload.packet));
+          }).catch(() => {});
+        }
       } catch { /* Ignore unrelated, replayed or unauthenticated broadcasts. */ }
     };
     timer = setInterval(() => {
@@ -142,7 +227,7 @@ export function connectRemote(
       if (!last && Date.now() - started > 100000) return end("Connection timed out. Check that the phone is set to Another device and start again.");
       if (last && Date.now() - last > 16000) return end("The phone disconnected.");
       if (++tick % 7 === 0) emit("heartbeat", {});
-      if (link) void link.seal("ready").then(packet => { if (!stopped) publish("control", { packet }); });
+      if (link) void control("ready");
       else if (joined) knock();
     }, 2000);
   }

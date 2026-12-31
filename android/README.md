@@ -1,11 +1,11 @@
-# Zilmivo Screen 2.0
+# Zilmivo Screen 3.0
 
 Install the signed APK on the Android 10+ phone that will share its screen. Start each session from the app and approve Android's screen capture prompt. Choose one app where possible. Share the whole screen only if you need to switch between apps and can keep notifications and other private content out of view. Protected screens may appear blank.
 
 ## Modes
 
 - **Voice assistant**. Sign in to Zilmivo in Chrome first. Select a spoken language, tap Choose screen and allow notifications and the microphone. Tap Enable in Chrome → Enable voice. If needed, paste the code into Live → Android screen → Voice. Allow local access if Chrome asks. Leave Chrome and the companion in Recents. Open the desired app and tap Ask in the notification. Close the shade and speak. Pause voice stops listening. Each conversation pauses on silence, after three replies or after one minute.
-- **Another device**. Tap Choose screen and Copy code. Give the 8 digits only to your intended viewer. On a phone or computer, the viewer signs in and opens Live → Android screen → Another device, enters the code and presses Connect. Compare the fresh 6-digit number with the viewer before approving on the sharing phone. The viewer receives up to one image per second. No remote control, audio or AI analysis is provided in this mode.
+- **Another device**. On the viewer, sign in and open Live → Android screen → Another device. On the sharing phone choose Another device → Choose screen. To find the phone under My devices, sign in to the same account in Chrome, tap Show on my devices in the companion and confirm Show my phone in Chrome. Select the phone on the viewer. Alternatively, tap Copy code and give the 8 digits only to the intended viewer. Compare the fresh 6-digit number before approving on the sharing phone. Switch to the app being shared. This mode shares video only, without control, audio or AI analysis.
 - **Chrome on this phone**. Copy the code into Live → Android screen → This phone in Chrome. Allow local access if prompted. Use split screen for Auto guide.
 
 Stop sharing from the app or its notification. Locking the phone, revoking projection, leaving the session unpaired for two minutes or reaching ten minutes ends capture. The viewer can save what is visible. Avoid sharing sensitive content.
@@ -14,11 +14,13 @@ Stop sharing from the app or its notification. Locking the phone, revoking proje
 
 The two same-phone modes use a loopback socket restricted to 127.0.0.1 and the exact production web origin. Pairing codes are single-use. Voice setup gives the app a short-lived grant only for Live. Android speech services may process audio online. The app sends the transcript, one screen image and short context per question to the site for Groq vision. Text-to-speech reads the answer on the phone. The voice mode does not expose a local preview endpoint.
 
-Remote viewing exchanges public keys over Supabase Realtime. The phone and browser derive separate session keys for previews and control messages and display a comparison number. The phone waits for explicit owner approval and a ready viewer. It sends encrypted JPEG previews, skips unchanged frames and stops after loss of contact. The website publishes only the Realtime URL and Supabase publishable key. No session image is written to chat history or file storage by the companion.
+Remote viewing exchanges public keys over Supabase Realtime. The phone and browser derive separate session keys for previews and control messages and display a comparison number. The phone waits for explicit owner approval and a ready viewer. The approved peer receives a send-only WebRTC stream from the existing projection. Both peers use Google STUN for candidate discovery. Direct connections can expose IP addresses to the other peer. If direct video is unavailable, the encrypted JPEG preview continues at up to one frame per second. No TURN service is required for this fallback. No session image is written to chat history or file storage by the companion.
+
+Optional discovery announces the model and pairing code for up to 110 seconds from Chrome. The signed-in website obtains rotating account-specific encryption keys via /api/live/devices. The website never lists phones simply because the app is installed. Discovery and viewing require separate actions.
 
 ## Build and test
 
-Use PowerShell 7, Android Studio’s JBR, Android SDK Platform 35 and Build Tools 36.0.0. The build script accepts -Sdk and -Jdk for other locations. It downloads and verifies the WebSocket and logging libraries. Android supplies org.json on phones. The host tests use a separate JSON jar.
+Use PowerShell 7, Android Studio’s JBR, Android SDK Platform 35 and Build Tools 36.0.0. The build script accepts -Sdk and -Jdk for other locations. It downloads and verifies the WebRTC, WebSocket and logging libraries. Android supplies org.json on phones. The host tests use a separate JSON jar.
 
 ```powershell
 ./android/build.ps1

@@ -7,6 +7,7 @@ import rehypeHighlight from "rehype-highlight";
 import "highlight.js/styles/github.css";
 import { AppLinks, Credit } from "./app-tools";
 import { LiveGuide, ScreenIcon } from "./live-guide";
+import { parseDeviceLink, type ScreenDevice } from "@/lib/screen-devices";
 import { speechRecognition, type Recognition } from "./speech";
 import { appName } from "@/lib/site";
 import { GROQ_MODEL } from "@/lib/ai-models";
@@ -139,6 +140,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
   const [voiceActive, setVoiceActive] = useState(false);
   const [liveOpen, setLiveOpen] = useState(false);
   const [voiceLink, setVoiceLink] = useState("");
+  const [deviceLink, setDeviceLink] = useState<ScreenDevice | null>(null);
   const [speaking, setSpeaking] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -161,6 +163,18 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
   const canSearchWeb = hostedProvider === "groq";
 
   useEffect(() => {
+    function openPhoneLink() {
+      const url = new URL(window.location.href);
+      const voice = /^#screen-voice-(\d{8})$/.exec(url.hash);
+      const device = parseDeviceLink(url.hash);
+      if (!voice && !device) return;
+      url.hash = "";
+      window.history.replaceState(window.history.state, "", url);
+      setVoiceLink(voice?.[1] ?? "");
+      setDeviceLink(device);
+      setLiveOpen(true);
+    }
+    window.addEventListener("hashchange", openPhoneLink);
     fetch("/api/auth/me")
       .then((response) => response.json())
       .then((data) => {
@@ -169,14 +183,8 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
       })
       .catch(() => setUser(null))
       .finally(() => {
+        openPhoneLink();
         const url = new URL(window.location.href);
-        const voice = /^#screen-voice-(\d{8})$/.exec(url.hash);
-        if (voice) {
-          url.hash = "";
-          window.history.replaceState(window.history.state, "", url);
-          setVoiceLink(voice[1]);
-          setLiveOpen(true);
-        }
         const result = url.searchParams.get("google");
         if (result) {
           if (result === "cancelled") setAuthNotice("Google sign-in was cancelled.");
@@ -190,6 +198,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
       });
     localStorage.removeItem("openchat-settings");
     localStorage.removeItem("chatgpt-clone-conversations");
+    return () => window.removeEventListener("hashchange", openPhoneLink);
   }, []);
 
   useEffect(() => {
@@ -293,6 +302,8 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
           setConversations([]);
           setActiveId(null);
           setLiveOpen(false);
+          setVoiceLink("");
+          setDeviceLink(null);
           setWebSearch(false);
           setInput("");
           setAttachments([]);
@@ -1075,7 +1086,8 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
         </div>
         <p className="disclaimer">{active?.temporary ? "Temporary chats aren’t saved. Usage may still be recorded." : `${appName} can make mistakes. Check important info.`}</p>
       </section>
-      {liveOpen && <LiveGuide voiceLink={voiceLink} onDismiss={() => { setVoiceLink(""); setLiveOpen(false); void loadUsage(); }} />}
+      {liveOpen && <LiveGuide key={deviceLink?.pin || voiceLink || "live"} deviceLink={deviceLink} voiceLink={voiceLink}
+        onDismiss={() => { setDeviceLink(null); setVoiceLink(""); setLiveOpen(false); void loadUsage(); }} />}
       {settingsOpen && (
         <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setSettingsOpen(false)}>
           <section className="settings-modal" role="dialog" aria-modal="true" aria-label={`${appName} settings`}>

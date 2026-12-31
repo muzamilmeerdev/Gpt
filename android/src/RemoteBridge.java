@@ -24,6 +24,8 @@ final class RemoteBridge implements ScreenChannel {
     private final long start = System.nanoTime();
     private volatile long lastContact = start;
     private volatile boolean joined, ready, approved, closing, closed;
+    private volatile boolean wantsVideo, playing;
+    private volatile java.util.function.Consumer<String> receiveVideo;
     private volatile String number;
     private volatile WebSocketClient socket;
     private String publicKey, peer;
@@ -47,6 +49,16 @@ final class RemoteBridge implements ScreenChannel {
                 (approved && now - lastContact > 24_000_000_000L);
     }
     public void setFrame(byte[] jpeg) { if (isPaired() && jpeg.length <= 172000) latest = jpeg; }
+
+    void onVideo(java.util.function.Consumer<String> callback) { receiveVideo = callback; }
+    boolean wantsVideo() { return wantsVideo && isPaired(); }
+    void signal(String data) {
+        enqueue(() -> {
+            if (!isPaired()) return;
+            if ("fallback".equals(data)) playing = false;
+            try { push(data.getBytes(UTF_8)); } catch (Exception e) { failed(); }
+        });
+    }
 
     void start() {
         loop.execute(() -> {
@@ -78,7 +90,7 @@ final class RemoteBridge implements ScreenChannel {
                 });
             }
             @Override public void onMessage(String text) {
-                if (text.length() < 2400) enqueue(() -> handle(text));
+                if (text.length() < (approved ? 48000 : 2400)) enqueue(() -> handle(text));
             }
             @Override public void onClose(int code, String reason, boolean remote) { failed(); }
             @Override public void onError(Exception error) { failed(); }
@@ -119,6 +131,13 @@ final class RemoteBridge implements ScreenChannel {
             } else if (kind.equals("control") && receiveKey != null) {
                 String control = open(data.getString("packet"));
                 if ("stop".equals(control)) { failed(); return; }
+                if ("video".equals(control)) wantsVideo = true;
+                if (isPaired() && wantsVideo && receiveVideo != null) {
+                    if ("playing".equals(control)) playing = true;
+                    if ("fallback".equals(control)) playing = false;
+                    if ("playing".equals(control) || "fallback".equals(control) || control.startsWith("{"))
+                        receiveVideo.accept(control);
+                }
                 if ("ready".equals(control)) {
                     lastContact = System.nanoTime();
                     ready = true;
@@ -187,7 +206,7 @@ final class RemoteBridge implements ScreenChannel {
             if (++tick % 15 == 0) emit("heartbeat", new JSONObject());
             if (!isPaired() || socket.hasBufferedData()) return;
             byte[] current = latest;
-            if (current != null && (tick-lastImage >= 8 || !Arrays.equals(previous,current))) {
+            if (!playing && current != null && (tick-lastImage >= 8 || !Arrays.equals(previous,current))) {
                 push(current);
                 previous = current;
                 lastImage = tick;
@@ -204,6 +223,7 @@ final class RemoteBridge implements ScreenChannel {
             closed = true;
             if (socket != null) socket.close();
             previous = null;
+            receiveVideo = null;
             sendKey = receiveKey = null;
             loop.shutdownNow();
         });

@@ -19,6 +19,8 @@ public final class ScreenService extends Service {
     static volatile String mode = "local", voiceInfo = "";
     static volatile boolean speaking;
     private volatile PhoneVoice voice;
+    private volatile ScreenVideo video;
+    private long lastPreview;
     private String language;
     static volatile String message = "";
     private static final String CHANNEL = "sharing";
@@ -131,6 +133,16 @@ public final class ScreenService extends Service {
                 size.set(bounds.width(), bounds.height());
             } else wm.getDefaultDisplay().getRealSize(size);
             if ("voice".equals(mode)) voice = new PhoneVoice(this, language);
+            if (bridge instanceof RemoteBridge && ((RemoteBridge)bridge).wantsVideo()) {
+                RemoteBridge remote = (RemoteBridge)bridge;
+                ScreenVideo next = new ScreenVideo(remote::signal, this::fallback);
+                video = next;
+                remote.onVideo(data -> main.post(() -> {
+                    if (video == next) next.receive(data);
+                }));
+                try { next.start(this); }
+                catch (RuntimeException | LinkageError unsupported) { fallback(); }
+            }
             configure(size.x, size.y);
             if (voice != null) voiceStatus("Open another app and tap Ask here to speak.");
             else getSystemService(NotificationManager.class).notify(71,
@@ -139,6 +151,14 @@ public final class ScreenService extends Service {
             message = "Couldn’t read that screen. Start a new session and choose another app.";
             stopSelf();
         }
+    }
+
+    private void fallback() {
+        if (video == null) return;
+        ScreenVideo old = video;
+        video = null;
+        ((RemoteBridge)bridge).signal("fallback");
+        old.close();
     }
 
     private void configure(int width, int height) {
@@ -156,7 +176,7 @@ public final class ScreenService extends Service {
             try {
                 Image next = input.acquireLatestImage();
                 if (next == null) return;
-                if (latest == null) frames.postDelayed(this::encode, 370);
+                if (latest == null) frames.postDelayed(this::encode, video == null ? 370 : 45);
                 else latest.close();
                 latest = next;
             } catch (IllegalStateException ignored) { /* The old reader was resized. */ }
@@ -187,6 +207,14 @@ public final class ScreenService extends Service {
             int w = image.getWidth(), h = image.getHeight(), stride = plane.getRowStride();
             ByteBuffer pixels = plane.getBuffer();
             if (plane.getPixelStride() != 4) throw new IllegalStateException();
+            ScreenVideo direct = video;
+            if (direct != null) {
+                try { direct.frame(pixels.duplicate(), stride, w, h); }
+                catch (RuntimeException | LinkageError error) { main.post(this::fallback); }
+                long now = SystemClock.elapsedRealtime();
+                if (lastPreview != 0 && now - lastPreview < 750) return;
+                lastPreview = now;
+            }
             if (stride != w * 4) {
                 ByteBuffer packed = ByteBuffer.allocate(w * h * 4);
                 for (int row = 0; row < h; row++) {
@@ -214,6 +242,7 @@ public final class ScreenService extends Service {
 
     @Override public void onDestroy() {
         active = null;
+        if (video != null) { video.close(); video = null; }
         if (voice != null) { voice.close(); voice = null; }
         voiceInfo = "";
         speaking = false;

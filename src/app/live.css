@@ -75,6 +75,10 @@
 .phone-steps a, .phone-back { color: var(--accent); font-weight: 600; text-underline-offset: 3px; text-decoration: underline; }
 .phone-back { align-self: flex-start; font-size: 14px; }
 .phone-pair { display: flex; gap: 8px; }
+.device-list { display: grid; gap: 8px; padding: 14px 16px; border-radius: 16px; background: var(--wash); overflow-wrap: anywhere; }
+.device-list span { color: var(--muted); font-size: 14px; }
+.device-list .phone-back { justify-self: start; }
+.live-badge { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .phone-pair input { width: 100%; min-width: 0; padding: 10px; border-radius: 12px; border: 1px solid var(--border); font-size: 16px; background: var(--composer); }
 .phone-pair input:focus { outline: 2px solid var(--accent); }
 .live-still { position: relative; }

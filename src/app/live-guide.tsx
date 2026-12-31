@@ -6,6 +6,7 @@ import { languages, LIVE_FRAME_LIMIT, type Language, type LiveStep } from "@/lib
 import { speechRecognition, type Recognition } from "./speech";
 import { connectPhone, enablePhoneVoice, type PhoneSession } from "@/lib/android-screen";
 import { connectRemote } from "@/lib/remote-screen";
+import { discoverPhones, type ScreenDevice } from "@/lib/screen-devices";
 
 export function ScreenIcon() {
   return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -47,7 +48,44 @@ async function encodeFrame(canvas: HTMLCanvasElement) {
   throw new Error("Try a smaller screenshot or window.");
 }
 
-export function LiveGuide({ onDismiss, voiceLink = "" }: { onDismiss: () => void; voiceLink?: string }) {
+function DeviceList({ phone, select, dismiss }: {
+  phone: ScreenDevice | null; select: (device: ScreenDevice) => void; dismiss: () => void;
+}) {
+  const [devices, setDevices] = useState<ScreenDevice[]>([]);
+  const [attempt, setAttempt] = useState(phone ? 0 : 1);
+  const [state, setState] = useState<"connecting" | "online" | "expired" | "unavailable">("connecting");
+  useEffect(() => {
+    if (!attempt) return;
+    const stop = discoverPhones(phone, setDevices, setState);
+    window.addEventListener("pagehide", stop);
+    return () => { stop(); window.removeEventListener("pagehide", stop); };
+  }, [phone, attempt]);
+  if (phone) return <>
+    <h3>{!attempt ? "Show this phone?" : state === "online" ? "Your phone is visible" : state === "connecting" ? "Connecting…" : "Discovery ended"}</h3>
+    <div className="device-list"><strong>{phone.name}</strong><span>Pairing code · {phone.pin}</span></div>
+    {!attempt ? <>
+      <p>Check this code in Zilmivo Screen. Show the phone name and temporary code to your other signed-in devices for up to two minutes. You still approve the viewer in the Android app.</p>
+      <button className="live-primary" onClick={() => setAttempt(1)}>Show my phone</button>
+    </> : state === "online" ? <>
+      <p>On the other device, sign in to this same account and open <strong>Live → Android screen → Another device</strong>. Select your phone.</p>
+      <p>Once the other device shows six digits, return to <strong>Zilmivo Screen</strong> on this phone. Allow only if the numbers match.</p>
+    </> : state === "connecting" ? <p>Keep this page open.</p> :
+      <p>Start a new session in the Android app and use its 8-digit code on the viewer.</p>}
+    <button className="live-secondary" onClick={dismiss}>{attempt && state === "online" ? "Stop listing phone" : "Close"}</button>
+  </>;
+  return <div className="device-list">
+    <strong>My devices</strong>
+    {devices.map(item => <button className="live-primary" key={item.pin} onClick={() => select(item)}>{item.name} · Connect</button>)}
+    {!devices.length && <span>{state === "expired" || state === "unavailable"
+      ? "No devices found. You can still enter a code."
+      : "On the phone, tap Show on my devices in the Android app, then Show my phone in Chrome. Use this same account."}</span>}
+    {(state === "expired" || state === "unavailable") && <button className="phone-back" onClick={() => { setState("connecting"); setAttempt(n => n + 1); }}>Search again</button>}
+  </div>;
+}
+
+export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
+  onDismiss: () => void; voiceLink?: string; deviceLink?: ScreenDevice | null;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const phonePreview = useRef<HTMLCanvasElement>(null);
@@ -67,6 +105,8 @@ export function LiveGuide({ onDismiss, voiceLink = "" }: { onDismiss: () => void
   const [phoneMode, setPhoneMode] = useState<"local" | "remote" | "voice">(voiceLink ? "voice" : "remote");
   const [comparison, setComparison] = useState("");
   const [voiceEnabled, setVoiceEnabled] = useState(false);
+  const [streaming, setStreaming] = useState(false);
+  const [deviceName, setDeviceName] = useState("");
   const [pairCode, setPairCode] = useState(voiceLink);
   const viewing = source === "android" && phoneMode === "remote";
   const sharing = source === "screen" || source === "android";
@@ -115,6 +155,8 @@ export function LiveGuide({ onDismiss, voiceLink = "" }: { onDismiss: () => void
     setAndroidSetup(false);
     setComparison("");
     setVoiceEnabled(false);
+    setStreaming(false);
+    setDeviceName("");
     setPairCode("");
     setAuto(false);
     setRemaining(AUTO_LIMIT);
@@ -143,8 +185,8 @@ export function LiveGuide({ onDismiss, voiceLink = "" }: { onDismiss: () => void
     };
   }, [release, reset]);
 
-  function pairAndroid() {
-    if (choosing || source || phone.current || pairCode.length !== 8) return;
+  function pairAndroid(code = pairCode) {
+    if (choosing || source || phone.current || code.length !== 8) return;
     const id = session.current;
     setError("");
     setChoosing(true);
@@ -172,7 +214,7 @@ export function LiveGuide({ onDismiss, voiceLink = "" }: { onDismiss: () => void
         setVoiceEnabled(true);
       }).catch(() => fail("Open Voice assistant in Zilmivo Screen on this phone. Check your code and allow local access."));
     } else if (phoneMode === "remote") {
-      phone.current = connectRemote(pairCode, phonePreview.current!, setComparison, ready, fail);
+      phone.current = connectRemote(code, phonePreview.current!, setComparison, ready, fail, video.current!, setStreaming);
     } else phone.current = connectPhone(pairCode, phonePreview.current!, ready, fail);
   }
 
@@ -415,9 +457,9 @@ export function LiveGuide({ onDismiss, voiceLink = "" }: { onDismiss: () => void
                 <path d="M7 5 40 20 26 24 19 39Z" />
               </svg>
             </div>}
-            <video ref={video} hidden={source !== "screen" || showFrame} autoPlay muted playsInline
-              disablePictureInPicture disableRemotePlayback aria-label="Local screen preview" />
-            <canvas className="phone-preview" ref={phonePreview} hidden={source !== "android" || showFrame} aria-label="Live Android screen" />
+            <video ref={video} hidden={(source !== "screen" && !streaming) || showFrame} autoPlay muted playsInline
+              disablePictureInPicture disableRemotePlayback aria-label="Live screen video" />
+            <canvas className="phone-preview" ref={phonePreview} hidden={source !== "android" || showFrame || streaming} aria-label="Live Android screen" />
             <div className="live-still" hidden={!source || !showFrame} style={{ width: `min(100%, ${ratio * 100}cqh)` }}>
               <canvas ref={canvas} aria-label="Selected frame" />
               {step?.target && <span aria-hidden="true" className="live-pin"
@@ -425,7 +467,7 @@ export function LiveGuide({ onDismiss, voiceLink = "" }: { onDismiss: () => void
             </div>
           </div>
           {source && <div className="live-toolbar">
-            <span className={sharing && !showFrame ? "live-badge" : ""}>{source === "image" ? "Screenshot" : showFrame ? "Last frame" : source === "android" ? "Android" : "Live preview"}</span>
+            <span className={sharing && !showFrame ? "live-badge" : ""}>{viewing ? (deviceName || "Android") + (streaming ? " · Live video" : " · Preview") : source === "image" ? "Screenshot" : showFrame ? "Last frame" : source === "android" ? "Android" : "Live preview"}</span>
             {sharing && (step || showFrame) &&
               <button onClick={() => setShowFrame(!showFrame)}>{showFrame ? "Live view" : step?.target ? "Show marker" : "Last frame"}</button>}
             {source === "image" && <button disabled={busy || choosing} onClick={() => picker.current?.click()}>Replace</button>}
@@ -435,7 +477,7 @@ export function LiveGuide({ onDismiss, voiceLink = "" }: { onDismiss: () => void
 
         {!source ? (
           <section className="live-intro">
-            {voiceEnabled ? <>
+            {deviceLink ? <DeviceList phone={deviceLink} select={() => {}} dismiss={onDismiss} /> : voiceEnabled ? <>
               <h3>Voice is ready</h3>
               <p>Switch to the app you want help with. Pull down the Zilmivo Screen notification and tap <strong>Ask</strong>. Close the notification shade and speak.</p>
               <p>You can leave Chrome in Recents. Tap <strong>Pause voice</strong> to stop listening or <strong>Stop sharing</strong> to end the session.</p>
@@ -453,8 +495,12 @@ export function LiveGuide({ onDismiss, voiceLink = "" }: { onDismiss: () => void
                 <span>Compare on both devices</span><strong>{comparison}</strong>
                 Ask the phone owner to check this number and tap Allow only if it matches.
               </div> : <>
-                <p className="phone-steps"><a download href="/zilmivo-screen-2.0.apk">Download Zilmivo Screen 2.0</a> on the sharing phone or <a href="intent://screen/#Intent;scheme=zilmivo;package=app.zilmivo.screen;end">open the app</a>.</p>
-                {phoneMode === "remote" ? <p>On the sharing phone, select <strong>Another device → Choose screen</strong>. Enter its 8-digit code here. The owner must approve before you can view.</p>
+                <p className="phone-steps"><a download href="/zilmivo-screen-3.0.apk">Download Zilmivo Screen 3.0</a> on the sharing phone or <a href="intent://screen/#Intent;scheme=zilmivo;package=app.zilmivo.screen;end">open the app</a>.</p>
+                {phoneMode === "remote" ? <>
+                  <p>On the phone, choose <strong>Another device → Choose screen</strong>. Allow sharing and return to Zilmivo Screen.</p>
+                  {!choosing && <DeviceList phone={null} dismiss={onDismiss} select={device => { setDeviceName(device.name); pairAndroid(device.pin); }} />}
+                  <strong>Or enter the 8-digit code</strong>
+                </>
                   : phoneMode === "voice" ? <p>Choose <strong>Voice assistant</strong> in the Android app. Enable a 10-minute voice session on this phone. Allow local access if prompted.</p>
                   : <p>Select <strong>Chrome on this phone</strong> in the app. Choose a screen, copy the code and paste it here. Allow local access if asked.</p>}
               </>}
@@ -479,12 +525,12 @@ export function LiveGuide({ onDismiss, voiceLink = "" }: { onDismiss: () => void
               </div>
             </>}
             {error && <p className="live-error" role="alert">{error}</p>}
-            <p className="live-note">{voiceEnabled || (androidSetup && phoneMode === "voice") ? "When you ask, Android handles speech and Zilmivo sends a screen image and your words to Groq." : androidSetup && phoneMode === "remote" ? "Live view only. Encrypted previews travel via Supabase. Only connect with the owner’s consent." : "Questions and Auto guide send images and context to Groq. Hide sensitive details before sharing."}</p>
+            <p className="live-note">{voiceEnabled || (androidSetup && phoneMode === "voice") ? "When you ask, Android handles speech and Zilmivo sends a screen image and your words to Groq." : deviceLink || (androidSetup && phoneMode === "remote") ? "View only. Connect with someone you trust. Direct video can reveal your IP address to the other device." : "Questions and Auto guide send images and context to Groq. Hide sensitive details before sharing."}</p>
           </section>
         ) : viewing ? (
           <section className="live-guide">
             <h3>Viewing Android screen</h3>
-            <p>Connected to one phone. This preview refreshes about once per second. You can’t control the device.</p>
+            <p>{streaming ? "Live video is connected." : "Showing a slower preview. For live video, use version 3.0 and try the same Wi-Fi network."} You can’t control the device.</p>
             <p className="live-note">The owner can end sharing at any time. No images from this view are sent to the AI.</p>
           </section>
         ) : (
