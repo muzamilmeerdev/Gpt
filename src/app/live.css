@@ -55,6 +55,7 @@
 .live-layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr); }
 .live-view { display: flex; flex-direction: column; background: #090f1d; color: #edf5ff; min-width: 0; }
 .live-stage {
+  position: relative;
   flex: 1;
   min-height: 0;
   container-type: size;
@@ -80,6 +81,50 @@
 .preview-actions button.end-control { color: #ffded8; background: #6c2d37; }
 .preview-bar button:hover { filter: brightness(1.15); }
 .live-view:has(.preview-bar) { min-height: 270px; }
+.preview-bar > span { margin-right: auto; }
+.live-stage .app-wait {
+  display: flex; flex-direction: column; align-items: center; justify-content: safe center;
+  max-height: 100%; padding: 16px; text-align: center; gap: 10px; overflow: auto;
+}
+.app-wait .app-mark { width: 52px; flex-shrink: 0; }
+.app-wait h3, .session-body h3 { font-weight: 600; font-size: 1.22em; letter-spacing: -.02em; }
+.app-wait p { max-width: 36ch; color: #b9cce4; }
+.session-panel {
+  display: flex; flex-direction: column; width: min(100%, 620px); margin: auto; height: 100%; min-height: 0;
+  padding: clamp(10px, 3vw, 26px); gap: 12px; color: #f1f7ff; overflow-wrap: anywhere;
+}
+.session-status, .session-tabs, .session-scroll, .session-panel form {
+  display: flex; align-items: center; gap: 8px; justify-content: space-between; font-size: 14px;
+}
+.session-status, .session-scroll { color: #b9cce4; }
+.session-status .live-badge { color: #80ebcc; }
+.session-panel button {
+  border-radius: 12px; padding: 9px 14px; background: #203653; color: #fff; font-weight: 600; min-height: 44px;
+}
+.session-panel button:hover:not(:disabled) { filter: brightness(1.18); }
+.session-tabs button { flex: 1; padding-inline: 6px; }
+.session-panel button[aria-pressed="true"] { background: #186858; }
+.session-body {
+  flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 6px;
+  border-block: 1px solid #25354b; line-height: 1.55;
+}
+.session-body.large { font-size: 19px; }
+.session-body h3 { margin: 20px 0 6px; }
+.session-body p { margin: 8px 0 18px; color: #c4d2e7; }
+.session-body button { margin-bottom: 8px; font-size: 1em; }
+.session-body .session-step { width: 100%; display: flex; gap: 10px; text-align: left; }
+.session-step[aria-pressed="true"] bdi { text-decoration: line-through; }
+.session-panel input {
+  flex: 1; min-width: 0; padding: 11px 14px; background: #132137; color: #f1f7ff;
+  border: 1px solid #405370; border-radius: 12px; font-size: 16px;
+}
+.session-panel form button { background: #a2e6ff; color: #0a2340; }
+.live-dialog:has(.session-panel) .live-header h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-height: 490px) {
+  .session-panel { padding-block: 6px; gap: 5px; }
+  .session-panel button, .session-panel input { padding-block: 4px; min-height: 34px; }
+  .session-panel .session-status { display: none; }
+}
 @media (max-width: 520px) {
   .preview-bar { padding-inline: 8px; }
   .preview-bar span { flex: 1 1 135px; }

@@ -36,10 +36,10 @@ public final class ScreenService extends Service {
     private int dpi;
     private boolean listening;
     private final BroadcastReceiver lock = new BroadcastReceiver() {
-        @Override public void onReceive(Context context, Intent intent) { stopSelf(); }
+        @Override public void onReceive(Context context, Intent intent) { endSharing(); }
     };
     private final MediaProjection.Callback callback = new MediaProjection.Callback() {
-        @Override public void onStop() { stopSelf(); }
+        @Override public void onStop() { endSharing(); }
         @Override public void onCapturedContentResize(int width, int height) {
             if (display != null && width > 0 && height > 0) {
                 try { configure(width, height); } catch (RuntimeException e) { stopSelf(); }
@@ -76,7 +76,16 @@ public final class ScreenService extends Service {
         if (!(bridge instanceof RemoteBridge) || !bridge.isPaired()) return;
         SharedFocus focus = ((RemoteBridge)bridge).focus;
         String text = "Sharing your screen · View only";
-        if (focus.state() == SharedFocus.State.ASKED) {
+        AppSession app = ((RemoteBridge)bridge).app;
+        if (app.active()) {
+            text = "Viewer " + bridge.match() + " can control the Screen panel. Video is off.";
+            try {
+                if (display != null) display.setSurface(null);
+                if (video != null) { video.close(); video = null; }
+            } catch (RuntimeException e) { endSharing(); return; }
+        } else if (app.state() == AppSession.State.ASKED) {
+            text = "Viewer " + bridge.match() + " requests control of the Screen panel. Tap to review.";
+        } else if (focus.state() == SharedFocus.State.ASKED) {
             text = "Viewer " + bridge.match() + " requests preview control. Tap to review.";
         } else if (focus.state() == SharedFocus.State.ACTIVE) {
             SharedFocus.Mark mark = focus.mark();
@@ -94,7 +103,7 @@ public final class ScreenService extends Service {
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {
-        if (intent == null || STOP.equals(intent.getAction())) { stopSelf(); return START_NOT_STICKY; }
+        if (intent == null || STOP.equals(intent.getAction())) { endSharing(); return START_NOT_STICKY; }
         if (STOP_CONTROL.equals(intent.getAction())) {
             if (bridge instanceof RemoteBridge) ((RemoteBridge)bridge).focus.stop();
             else if (bridge == null) stopSelf();
@@ -191,7 +200,13 @@ public final class ScreenService extends Service {
         old.close();
     }
 
+    private void endSharing() {
+        if (bridge instanceof RemoteBridge) bridge.close();
+        stopSelf();
+    }
+
     private void configure(int width, int height) {
+        if (bridge instanceof RemoteBridge && ((RemoteBridge)bridge).app.active()) return;
         double scale = Math.min(1, (bridge.remote() ? 1120.0 : 1440.0) / Math.max(width, height));
         int w = Math.max(2, (int)(width * scale) & ~1);
         int h = Math.max(2, (int)(height * scale) & ~1);
@@ -233,6 +248,7 @@ public final class ScreenService extends Service {
         try (Image ignored = image) {
             ScreenChannel target = active;
             if (target == null || target != bridge || !target.isPaired()) return;
+            if (target instanceof RemoteBridge && ((RemoteBridge)target).app.active()) return;
             Image.Plane plane = image.getPlanes()[0];
             int w = image.getWidth(), h = image.getHeight(), stride = plane.getRowStride();
             ByteBuffer pixels = plane.getBuffer();
@@ -272,11 +288,11 @@ public final class ScreenService extends Service {
 
     @Override public void onDestroy() {
         active = null;
+        if (bridge != null) bridge.close();
         if (video != null) { video.close(); video = null; }
         if (voice != null) { voice.close(); voice = null; }
         voiceInfo = "";
         speaking = false;
-        if (bridge != null) bridge.close();
         main.removeCallbacksAndMessages(null);
         if (listening) unregisterReceiver(lock);
         if (display != null) { display.release(); display = null; }

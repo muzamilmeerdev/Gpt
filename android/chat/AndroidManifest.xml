@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="app.zilmivo.chat" android:versionCode="4" android:versionName="1.3">
+    package="app.zilmivo.chat" android:versionCode="5" android:versionName="1.4">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35" />
     <queries>
         <package android:name="app.zilmivo.screen"/>

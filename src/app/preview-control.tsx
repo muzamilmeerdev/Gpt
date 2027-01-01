@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from "react";
-import type { FocusPoint, FocusState, PreviewControls } from "@/lib/remote-screen";
+import type { AppView, FocusPoint, FocusState, PreviewControls } from "@/lib/remote-screen";
 import { screenVersion } from "@/lib/site";
 
 const center: FocusPoint = { x: 0.5, y: 0.5, zoom: 1 };
@@ -78,19 +78,30 @@ export function SharedFeed({ children, active, mark, update, video, preview, str
 const messages: Record<FocusState, string> = {
   checking: "Checking preview controls…",
   legacy: `View only · Update Screen to ${screenVersion} on the sharing phone for preview controls.`,
-  view: "View only · Ask to point and zoom",
+  view: "View only",
   asked: "Waiting for approval. Open Screen on the sharing phone.",
   active: "Tap to point · Zoom and drag to pan",
   denied: "Request declined · View only",
   off: "Preview control ended · View only",
 };
 
-export function PreviewBar({ state, controls, mark, update }: {
+export function PreviewBar({ state, app, controls, mark, update }: {
+  app: AppView;
   state: FocusState; controls?: PreviewControls; mark: FocusPoint | null; update: (point: FocusPoint | null) => void;
 }) {
+  const focusBusy = state === "asked" || state === "active";
+  const waiting = app.state === "asked";
+  const status = focusBusy ? messages[state]
+    : waiting ? "Waiting for approval. Open Screen on the sharing phone."
+    : app.state === "denied" ? "App control declined. Pair again to request it."
+    : app.state === "off" ? "App request expired. Pair again to try."
+    : app.only ? "Connected · Permission required"
+    : app.state === "legacy" ? `View only · Update Screen to ${screenVersion} for app control.`
+    : messages[state];
   return <div className={`preview-bar ${state}`}>
-    <span role="status">{messages[state]}</span>
-    {state === "view" && <button type="button" onClick={() => controls?.request()}>Request control</button>}
+    <span role="status">{status}</span>
+    {!focusBusy && app.state === "view" && <button type="button" onClick={() => controls?.requestApp()}>Request app control</button>}
+    {!app.only && !waiting && state === "view" && <button type="button" onClick={() => controls?.request()}>Point &amp; zoom</button>}
     {state === "asked" && <button type="button" onClick={() => controls?.stop()}>Cancel request</button>}
     {state === "active" && <div className="preview-actions">
       {[1,2,3].map(zoom => <button key={zoom} type="button" aria-pressed={(mark?.zoom || 1) === zoom}

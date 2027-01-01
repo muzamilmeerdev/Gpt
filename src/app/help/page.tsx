@@ -75,8 +75,14 @@ export default function Help() {
           <p><strong>Live video</strong> means a direct connection is active. If you see <strong>Preview</strong>, check that both devices have a stable connection. Try the same Wi-Fi network and start a new session. Preview updates about once per second. Remote viewing starts in view-only mode and shares no sound.</p>
         </details>
         <details>
+          <summary>How do I control the Screen app from a laptop or Android?</summary>
+          <p>On the sharing phone, open {screenName} 3.5 or later and tap <strong>Another device → Connect app only</strong>. Keep Screen open. On the other device, open <strong>Live → Android screen → Another device</strong>. Scan the QR or enter the eight digits. Confirm the six matching digits on the phone.</p>
+          <p>Choose <strong>Request app control</strong> on the viewer. The phone owner has 45 seconds to tap <strong>Allow this session</strong> or <strong>Deny</strong>. If video was on, it switches off. Both people can use the Screen panel, change text size, scroll Help and check off shared steps. The viewer can add up to eight steps.</p>
+          <p>Either person can tap <strong>Stop &amp; disconnect</strong>. Leaving Screen, locking the sharing phone or losing the connection also ends control. The session lasts at most ten minutes. Use a fresh code and approve again to reconnect.</p>
+        </details>
+        <details>
           <summary>How do I control the shared preview?</summary>
-          <p>With Screen 3.4 or later, connect as usual. On a laptop or a second Android phone, select <strong>Request control</strong> below the video. On the sharing phone, return to {screenName} or tap the sharing notification. Choose <strong>Allow this session</strong> or <strong>Deny</strong> within 45 seconds.</p>
+          <p>With Screen 3.4 or later, share video using <strong>Choose screen</strong>. On the viewer, choose <strong>Point &amp; zoom</strong> below the video. On the sharing phone, return to {screenName} or tap the sharing notification. Choose <strong>Allow this session</strong> or <strong>Deny</strong> within 45 seconds.</p>
           <p>The viewer can click or tap to mark a spot, zoom up to 3× and drag to pan. Open {screenName} on the sharing phone to see the last marked image. Only the phone owner can tap buttons in other apps.</p>
           <p>Either person can choose <strong>Stop control</strong> and keep viewing. A new session is required after refusal or revocation. Use <strong>Stop sharing</strong> to end the connection.</p>
         </details>

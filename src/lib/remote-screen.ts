@@ -46,7 +46,30 @@ type Link = Awaited<ReturnType<Awaited<ReturnType<typeof createViewer>>["exchang
 
 export type FocusState = "checking" | "legacy" | "view" | "asked" | "active" | "denied" | "off";
 export type FocusPoint = { x: number; y: number; zoom: number };
+export type PanelState = {
+  tab: "session" | "steps" | "help";
+  large: boolean;
+  steps: string[];
+  done: number;
+  position: number;
+  revision: number;
+};
+export type AppView = { state: FocusState; only: boolean; panel?: PanelState };
+export type PanelAction = PanelState["tab"] | "size" | "up" | "down" | `check:${number}` | `add:${string}`;
+
+function readPanel(json: string): PanelState | undefined {
+  const data = JSON.parse(json);
+  if (data && ["session", "steps", "help"].includes(data.tab) && typeof data.large === "boolean" &&
+      Array.isArray(data.steps) && data.steps.length <= 8 &&
+      data.steps.every((text: unknown) => typeof text === "string" && text.length <= 120) &&
+      Number.isInteger(data.done) && data.done >= 0 && data.done <= 255 &&
+      Number.isInteger(data.position) && data.position >= 0 && data.position <= 100 &&
+      Number.isSafeInteger(data.revision) && data.revision >= 0) return data;
+}
+
 export type PreviewControls = {
+  requestApp: () => void;
+  action: (action: PanelAction) => void;
   request: () => void;
   stop: () => void;
   point: (point: FocusPoint | null) => void;
@@ -57,6 +80,7 @@ export function connectRemote(
   onReady: () => void, onEnd: (reason: string) => void,
   video?: HTMLVideoElement, onVideo?: (streaming: boolean) => void,
   onFocus?: (state: FocusState) => void,
+  onApp?: (view: AppView) => void,
 ) {
   const topic = "realtime:zilmivo-v2-" + pin;
   const started = Date.now();
@@ -72,14 +96,32 @@ export function connectRemote(
   const candidates: RTCIceCandidateInit[] = [];
   let sending = Promise.resolve(), receiving = Promise.resolve();
   let focus: FocusState = "checking", checks = 0;
+  let app: AppView = { state: "checking", only: false };
+  let appChecks = 0, askedAt = 0;
+  const busy = (s: FocusState) => s === "asked" || s === "active";
+  function appStatus(state: FocusState, panel?: PanelState) {
+    if (stopped || (app.state === state && app.panel?.revision === panel?.revision)) return;
+    app = { state, only: app.only, panel };
+    onApp?.(app);
+  }
   function status(next: FocusState) {
     if (focus === next || stopped) return;
     focus = next;
     onFocus?.(next);
   }
   const preview: PreviewControls = {
+    requestApp() {
+      if (stopped || !last || Date.now() - last > 6000 || app.state !== "view" || busy(focus)) return;
+      askedAt = Date.now();
+      appStatus("asked");
+      void control("app:request");
+    },
+    action(action) {
+      if (stopped || app.state !== "active" || Date.now() - last > 6000) return;
+      void control("app:" + action);
+    },
     request() {
-      if (!stopped && last && focus === "view") {
+      if (!stopped && last && !app.only && !busy(app.state) && focus === "view") {
         status("asked");
         void control("focus:request");
       }
@@ -137,7 +179,8 @@ export function connectRemote(
     last = Date.now();
     if (first) {
       onReady();
-      if (onFocus) void control("focus:hello");
+      if (onFocus && !app.only) void control("focus:hello");
+      if (onApp) void control("app:hello");
     }
   }
   async function signal(data: Uint8Array) {
@@ -199,9 +242,39 @@ export function connectRemote(
   }
   async function show(data: Uint8Array<ArrayBuffer>) {
     if (stopped) return;
+    if (data[0] === 112 && data.byteLength <= 8192 && busy(app.state)) {
+      const message = new TextDecoder().decode(data);
+      if (!message.startsWith("panel:")) return;
+      const panel = readPanel(message.slice(6));
+      if (!panel || (app.panel && panel.revision < app.panel.revision)) return;
+      if (!app.panel) {
+        closeVideo();
+        canvas.width = 0;
+      }
+      last = Date.now();
+      appStatus("active", panel);
+      return;
+    }
     if (data[0] === 123) return signal(data);
     if (data.byteLength < 20) {
       const command = new TextDecoder().decode(data);
+      if (onApp && command === "app:paired" && (!last || app.only)) {
+        if (!last) {
+          closeVideo();
+          app = { state: "view", only: true };
+          onApp(app);
+        }
+        firstFrame();
+        return;
+      }
+      if (onApp && last) {
+        if (command === "app:view" && (app.state === "checking" || app.state === "legacy")) appStatus("view");
+        if (command === "app:denied" && app.state === "asked") appStatus("denied");
+        if (command === "app:off" && busy(app.state)) {
+          if (app.state === "active") return end();
+          appStatus("off");
+        }
+      }
       if (onFocus && last && focus !== "off" && focus !== "denied") {
         if (command === "focus:view" && (focus === "checking" || focus === "legacy")) status("view");
         if (command === "focus:active" && focus === "asked") status("active");
@@ -213,7 +286,7 @@ export function connectRemote(
       if (command === "live" && last) last = Date.now();
       return;
     }
-    if (data[0] !== 255 || data[1] !== 216) return;
+    if (app.only || app.panel || data[0] !== 255 || data[1] !== 216) return;
     const seq = ++streamNumber;
     const image = await createImageBitmap(new Blob([data], { type: "image/jpeg" }));
     try {
@@ -271,7 +344,13 @@ export function connectRemote(
       if (stopped) return;
       if (!last && Date.now() - started > 100000) return end("Connection timed out. Check that the phone is set to Another device and start again.");
       if (last && Date.now() - last > 16000) return end("The phone disconnected.");
-      if (last && onFocus) {
+      if (last && onApp) {
+        if (busy(app.state) && Date.now() - last > 8000) return end("Phone disconnected. App control ended.");
+        if (app.state === "asked" && Date.now() - askedAt > 48000) return end("App request timed out. Pair again.");
+        if (app.state === "checking" && ++appChecks > 3) appStatus("legacy");
+        if (app.state === "checking" || (tick % 2 === 0 && busy(app.state))) void control("app:hello");
+      }
+      if (last && onFocus && !app.only && !busy(app.state)) {
         if (Date.now() - last > 8000) preview.stop();
         if (focus === "checking" && ++checks > 3) status("legacy");
         if (focus === "checking" || (tick % 2 === 0 && (focus === "active" || focus === "asked")))

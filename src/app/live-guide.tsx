@@ -5,7 +5,8 @@ import { AUTO_DURATION, AUTO_LIMIT, SAMPLE_HEIGHT, SAMPLE_WIDTH, ScreenMonitor }
 import { languages, LIVE_FRAME_LIMIT, type Language, type LiveStep } from "@/lib/live-guide";
 import { speechRecognition, type Recognition } from "./speech";
 import { connectPhone, enablePhoneVoice, type PhoneSession } from "@/lib/android-screen";
-import { connectRemote, type FocusPoint, type FocusState, type PreviewControls } from "@/lib/remote-screen";
+import { connectRemote, type AppView, type FocusPoint, type FocusState, type PreviewControls } from "@/lib/remote-screen";
+import { SessionPanel } from "./session-panel";
 import { PreviewBar, SharedFeed } from "./preview-control";
 import { discoverPhones, type ScreenDevice } from "@/lib/screen-devices";
 import { screenApk, screenName, screenVersion } from "@/lib/site";
@@ -111,6 +112,7 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
   const [voiceEnabled, setVoiceEnabled] = useState(false);
   const [streaming, setStreaming] = useState(false);
   const [focus, setFocus] = useState<FocusState>("checking");
+  const [appView, setAppView] = useState<AppView>({ state: "checking", only: false });
   const [controls, setControls] = useState<PreviewControls>();
   const [mark, setMark] = useState<FocusPoint | null>(null);
   function updateMark(point: FocusPoint | null) {
@@ -171,6 +173,7 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
     setVoiceEnabled(false);
     setStreaming(false);
     setFocus("checking");
+    setAppView({ state: "checking", only: false });
     setControls(undefined);
     setMark(null);
     setDeviceName("");
@@ -237,6 +240,10 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
           if (id !== session.current) return;
           setFocus(state);
           if (state !== "active") setMark(null);
+        }, view => {
+          if (id !== session.current) return;
+          setAppView(view);
+          if (view.panel) setEnlarged(true);
         });
       phone.current = remote;
       setControls(remote.preview);
@@ -456,12 +463,12 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
 
   return (
     <dialog ref={dialog} className={`live-dialog${enlarged ? " expanded" : ""}`} aria-labelledby="live-title"
-      onCancel={(event) => { event.preventDefault(); if (scanning) setScanning(false); else if (enlarged) setEnlarged(false); else onDismiss(); }}>
+      onCancel={(event) => { event.preventDefault(); if (scanning) setScanning(false); else if (appView.panel) reset(); else if (enlarged) setEnlarged(false); else onDismiss(); }}>
       <header className="live-header">
         <span className="app-mark" aria-hidden="true" />
         <h2 id="live-title">{screenName}</h2>
         {source && <button className="live-stop" onClick={reset}>
-          {viewing ? "Disconnect" : sharing ? "Stop sharing" : "Clear session"}
+          {appView.panel ? "Stop & disconnect" : viewing ? "Disconnect" : sharing ? "Stop sharing" : "Clear session"}
         </button>}
         <button className="icon-button" aria-label={`Close ${screenName}`} onClick={onDismiss}>×</button>
       </header>
@@ -470,7 +477,13 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
         onChange={(event) => { void chooseScreenshot(event.target.files?.[0]); event.target.value = ""; }} />
       <div className="live-layout">
         <div className="live-view">
-          <div className="live-stage">
+          {viewing && appView.panel && controls && <SessionPanel panel={appView.panel} action={controls.action} />}
+          <div className="live-stage" hidden={!!appView.panel}>
+            {viewing && appView.only && <div className="app-wait">
+              <span className="app-mark" aria-hidden="true" />
+              <h3>App only · Video off</h3>
+              <p>Use the Screen app’s buttons, shared steps and scrolling once the phone owner approves.</p>
+            </div>}
             {scanning && <ScreenQrScanner
               onCode={pin => { if (scanning && phoneMode === "remote") pairAndroid(pin); }}
               onClose={reason => { setScanning(false); setError(reason); }} />}
@@ -489,7 +502,7 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
               streaming={streaming} mark={mark} update={updateMark}>
               <video ref={video} hidden={(source !== "screen" && !streaming) || showFrame} autoPlay muted playsInline
                 disablePictureInPicture disableRemotePlayback aria-label="Live screen video" />
-              <canvas className="phone-preview" ref={phonePreview} hidden={source !== "android" || showFrame || streaming} aria-label="Live Android screen" />
+              <canvas className="phone-preview" ref={phonePreview} hidden={source !== "android" || appView.only || showFrame || streaming} aria-label="Live Android screen" />
             </SharedFeed>
             <div className="live-still" hidden={!source || !showFrame} style={{ width: `min(100%, ${ratio * 100}cqh)` }}>
               <canvas ref={canvas} aria-label="Selected frame" />
@@ -497,8 +510,8 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
                 style={{ left: (step.target.x / 10) + "%", top: (step.target.y / 10) + "%" }} />}
             </div>
           </div>
-          {viewing && <PreviewBar state={focus} controls={controls} mark={mark} update={updateMark} />}
-          {source && <div className="live-toolbar">
+          {viewing && !appView.panel && <PreviewBar state={focus} app={appView} controls={controls} mark={mark} update={updateMark} />}
+          {source && !appView.panel && !appView.only && <div className="live-toolbar">
             <span className={sharing && !showFrame ? "live-badge" : ""}>{viewing ? (deviceName || "Android") + (streaming ? " · Live video" : " · Preview") : source === "image" ? "Screenshot" : showFrame ? "Last frame" : source === "android" ? "Android" : "Live preview"}</span>
             {sharing && (step || showFrame) &&
               <button onClick={() => setShowFrame(!showFrame)}>{showFrame ? "Live view" : step?.target ? "Show marker" : "Last frame"}</button>}
@@ -533,7 +546,7 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
               </div> : <>
                 <p className="phone-steps"><a download href={screenApk}>Download {screenName} {screenVersion}</a> on the sharing phone or <a href="intent://screen/#Intent;scheme=zilmivo;package=app.zilmivo.screen;end">open the app</a>.</p>
                 {phoneMode === "remote" ? <>
-                  <p>Choose <strong>Another device → Choose screen</strong> on the phone. Return to the app to see the QR and code.</p>
+                  <p>On the phone, tap <strong>Another device</strong>. Use <strong>Connect app only</strong> for controls without video or <strong>Choose screen</strong> to share video. Stay in Screen to see the QR and code.</p>
                   {!choosing && <>
                     <button className="live-primary" onClick={() => {
                       setError(""); setScanning(true); dialog.current?.scrollTo(0, 0);
@@ -573,12 +586,12 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
               </div>
             </>}
             {!androidSetup && error && <p className="live-error" role="alert">{error}</p>}
-            <p className="live-note">{voiceEnabled || (androidSetup && phoneMode === "voice") ? `When you ask, Android handles speech and ${screenName} sends a screen image and your words to Groq.` : deviceLink || (androidSetup && phoneMode === "remote") ? "Starts in view-only mode. Pointing and zooming require a second approval. Direct video can reveal your IP address to the other device." : "Questions and Auto guide send images and context to Groq. Hide sensitive details before sharing."}</p>
+            <p className="live-note">{voiceEnabled || (androidSetup && phoneMode === "voice") ? `When you ask, Android handles speech and ${screenName} sends a screen image and your words to Groq.` : deviceLink || (androidSetup && phoneMode === "remote") ? "App control and pointing each need separate approval on the phone. Direct video can reveal your IP to the viewer." : "Questions and Auto guide send images and context to Groq. Hide sensitive details before sharing."}</p>
           </section>
         ) : viewing ? (
           <section className="live-guide">
-            <h3>Viewing Android screen</h3>
-            <p>{streaming ? "Live video is connected." : "Showing a slower preview. Try the same Wi-Fi network for live video."} With the owner’s permission you can mark and zoom the shared preview. Only the owner can operate other apps.</p>
+            <h3>{appView.only ? "App only" : "Viewing Android screen"}</h3>
+            <p>{appView.only ? "Video is off." : streaming ? "Live video is connected." : "Showing a slower preview. Try the same Wi-Fi network for live video."} Request permission to use the Screen panel. Other apps stay under the owner’s control.</p>
             <p className="live-note">The owner can end sharing at any time. No images from this view are sent to the AI.</p>
           </section>
         ) : (
