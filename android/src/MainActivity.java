@@ -16,7 +16,8 @@ public final class MainActivity extends Activity {
     private LinearLayout body;
     private TextView title, info, code, note, connectionStatus;
     private ImageView pairingQr;
-    private Button action, copy, approve, voiceAction, discover, more;
+    private Button action, copy, voiceAction, discover, more;
+    private LinearLayout numberRow;
     private boolean resumed, checking;
     private AlertDialog updateDialog;
     private long installed;
@@ -50,6 +51,39 @@ public final class MainActivity extends Activity {
         p.topMargin = dp(12);
         body.addView(button,p);
         return button;
+    }
+
+    private void showNumbers(RemoteBridge remote, boolean enabled) {
+        numberRow.removeAllViews();
+        numberRow.setVisibility(remote == null ? View.GONE : View.VISIBLE);
+        if (remote == null) return;
+        int size = Math.min(dp(72), (getResources().getDisplayMetrics().widthPixels - dp(88)) / 3);
+        for (char digit : remote.choices().toCharArray()) {
+            Button button = new Button(this);
+            button.setText(String.valueOf(digit));
+            button.setTextSize(26);
+            button.setTypeface(Typeface.DEFAULT_BOLD);
+            button.setTextColor(Color.WHITE);
+            button.setPadding(0, 0, 0, 0);
+            button.setFilterTouchesWhenObscured(true);
+            button.setEnabled(enabled);
+            button.setContentDescription(enabled ? "Share screen if the viewer chose " + digit : "Waiting for viewer, " + digit);
+            GradientDrawable circle = new GradientDrawable();
+            circle.setShape(GradientDrawable.OVAL);
+            circle.setStroke(dp(2), enabled ? 0xff83b4ff : 0xff405574);
+            circle.setColor(enabled ? 0xff244880 : 0xff1a2a42);
+            button.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x55ffffff), circle, null));
+            button.setOnClickListener(v -> {
+                if (!resumed || ScreenService.active != remote || !remote.canChoose()
+                        || getSystemService(KeyguardManager.class).isKeyguardLocked()) return;
+                for (int i = 0; i < numberRow.getChildCount(); i++) numberRow.getChildAt(i).setEnabled(false);
+                remote.choose(digit);
+            });
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(size, size);
+            if (numberRow.getChildCount() > 0) p.setMarginStart(dp(16));
+            numberRow.addView(button, p);
+        }
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
@@ -106,6 +140,12 @@ public final class MainActivity extends Activity {
         body.addView(pairingQr, qrLayout);
         code = text(32, true, 0xffaadcff, 18);
         code.setLetterSpacing(.07f);
+        numberRow = new LinearLayout(this);
+        numberRow.setGravity(Gravity.CENTER);
+        numberRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        numberRow.setPadding(0, dp(22), 0, dp(12));
+        numberRow.setVisibility(View.GONE);
+        body.addView(numberRow, -1, -2);
         connectionStatus = text(14, true, 0xff92e9cc, 6);
         connectionStatus.setGravity(Gravity.CENTER);
         connectionStatus.setVisibility(View.GONE);
@@ -130,20 +170,6 @@ public final class MainActivity extends Activity {
             Intent link = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(LocalBridge.ORIGIN + "/#screen-device-" + pin + "/" + name));
             try { startActivity(link.setPackage("com.android.chrome")); }
             catch (ActivityNotFoundException e) { Toast.makeText(this, "Enter this code on the other device instead.",Toast.LENGTH_LONG).show(); }
-        });
-        approve = extra("Numbers match · Allow viewer");
-        approve.setFilterTouchesWhenObscured(true);
-        approve.setOnClickListener(v -> {
-            ScreenChannel s = ScreenService.active;
-            if (s == null || s.match() == null || !s.remote() || s.isPaired() || s.expired()) return;
-            AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Share with " + s.match() + "?")
-                .setMessage("Confirm this number with the person you trust. They can see the selected screen and may record it. Stop at any time from the notification.")
-                .setPositiveButton("Allow", (d,which) -> {
-                    if (resumed && ScreenService.active == s && !getSystemService(KeyguardManager.class).isKeyguardLocked())
-                        s.approve();
-                })
-                .setNegativeButton("Cancel", null).show();
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setFilterTouchesWhenObscured(true);
         });
         voiceAction = extra("");
         voiceAction.setOnClickListener(v -> {
@@ -330,6 +356,8 @@ public final class MainActivity extends Activity {
             if (active) startingUntil = 0;
             String pin = active ? session.code() : null;
             String check = active && !session.isPaired() ? session.match() : null;
+            RemoteBridge remote = check != null && session instanceof RemoteBridge ? (RemoteBridge)session : null;
+            boolean canChoose = remote != null && remote.canChoose();
             boolean voice = active && "voice".equals(ScreenService.mode);
             // Refresh connection status without recreating the QR bitmap.
             if (session instanceof RemoteBridge && session.isPaired()) {
@@ -343,17 +371,18 @@ public final class MainActivity extends Activity {
                 connectionStatus.setTextColor(seconds <= 20 ? 0xffffc588 : 0xff92e9cc);
                 connectionStatus.setVisibility(View.VISIBLE);
             } else connectionStatus.setVisibility(View.GONE);
-            String state = active + "/" + pin + "/" + starting + "/" + waiting + ScreenService.message + selected + check + ScreenService.voiceInfo + ScreenService.speaking;
+            String state = active + "/" + pin + "/" + starting + "/" + waiting + ScreenService.message + selected + check + canChoose + ScreenService.voiceInfo + ScreenService.speaking;
             if (!state.equals(previous)) {
                 previous = state;
                 code.setVisibility(pin != null || check != null ? View.VISIBLE : View.GONE);
-                code.setText(check != null ? check : pin != null ? pin.substring(0,4) + " " + pin.substring(4) : "");
+                code.setTextSize(check != null ? 15 : 32);
+                code.setText(check != null ? "Session ID  " + check : pin != null ? pin.substring(0,4) + " " + pin.substring(4) : "");
                 copy.setVisibility(pin != null && check == null ? View.VISIBLE : View.GONE);
                 boolean waitingForViewer = pin != null && check == null && session.remote();
                 showPairingQr(waitingForViewer ? pin : null);
-                code.setGravity(waitingForViewer ? Gravity.CENTER : Gravity.START);
+                code.setGravity(waitingForViewer || check != null ? Gravity.CENTER : Gravity.START);
                 discover.setVisibility(waitingForViewer ? View.VISIBLE : View.GONE);
-                approve.setVisibility(check != null ? View.VISIBLE : View.GONE);
+                showNumbers(remote, canChoose);
                 voiceAction.setVisibility(voice ? View.VISIBLE : View.GONE);
                 voiceAction.setText(pin != null ? "Enable in Chrome" : ScreenService.speaking ? "Pause voice" : "Ask by voice");
                 more.setVisibility(active || starting || waiting ? View.GONE : View.VISIBLE);
@@ -364,9 +393,11 @@ public final class MainActivity extends Activity {
                         ? "View only. Approve someone you trust. They may see your IP and save what you share."
                         : ScreenService.message);
                 } else if (check != null) {
-                    title.setText("Check the number");
-                    info.setText("Confirm this 6-digit number on the viewer’s screen. If it differs or you don’t know them, stop sharing.");
-                    note.setText("No screen image is sent until you approve.");
+                    title.setText(canChoose ? "Tap to share your screen" : "Waiting for the viewer");
+                    info.setText(canChoose
+                        ? "Check that the session IDs match. Tap the number your viewer tells you to start sharing. A wrong tap cancels the request."
+                        : "The viewer will pick a number on the website and tell you which one to tap. If they see no circles, ask them to refresh and reconnect.");
+                    note.setText("Only share with someone you trust. They can see and record your screen.");
                 } else if (voice) {
                     title.setText(pin == null ? "Voice assistant" : "Enable voice");
                     info.setText(pin == null ? ScreenService.voiceInfo : "Tap Enable in Chrome. Sign in and confirm on this phone. You can then leave Chrome in Recents.");
@@ -385,7 +416,7 @@ public final class MainActivity extends Activity {
                     info.setText("Use Live in Muzamil Mir’s AI. For continuous guidance, open Chrome and the app you selected in split screen.");
                     note.setText("Sharing ends when you stop sharing, lock your phone or lose contact with Chrome for a minute.");
                 }
-                action.setText(active ? "Stop sharing" : starting || waiting ? "Starting…" : "Connect screen");
+                action.setText(check != null ? "Decline" : active ? "Stop sharing" : starting || waiting ? "Starting…" : "Connect screen");
                 action.setEnabled(active || (!waiting && !starting));
                 GradientDrawable bg = new GradientDrawable();
                 bg.setColor(active ? 0xffb83248 : 0xff315ad4);

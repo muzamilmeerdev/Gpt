@@ -97,7 +97,9 @@ public final class ScreenService extends Service {
             Runnable paired = () -> main.post(this::beginPreview);
             if ("remote".equals(mode)) {
                 RemoteBridge online = new RemoteBridge(paired, () -> main.post(() -> {
-                    message = "Sharing ended. Tap Connect screen to get a new code.";
+                    message = bridge instanceof RemoteBridge && ((RemoteBridge)bridge).mismatched()
+                        ? "The numbers didn’t match. Nothing was shared. Start again with a new code."
+                        : "Sharing ended. Tap Connect screen to get a new code.";
                     stopSelf();
                 }));
                 bridge = online;

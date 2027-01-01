@@ -68,7 +68,7 @@ export function ScreenUpdateNotice({ entry }: { entry: Entry }) {
       <span>Android · Version {screenVersion}</span>
     </div>
     <h2 id="screen-release">Using the old Screen app?</h2>
-    <p id="screen-instructions">Update <strong>{screenName}</strong> to remove the ten-minute limit on live viewing. Keep your existing app installed.</p>
+    <p id="screen-instructions">Update <strong>{screenName}</strong> to approve a viewer by tapping the same number on both devices. Keep your existing app installed.</p>
     <p>Stop sharing first. Download the APK, open it on the sharing phone and tap <strong>Update</strong>.</p>
     <a href={screenApk} download className="primary-action" onClick={() => dismiss(true)}>Download update · 24 MB</a>
     <div className="screen-update-actions">

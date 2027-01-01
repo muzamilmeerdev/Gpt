@@ -18,6 +18,5 @@ interface ScreenChannel extends AutoCloseable {
     void close();
     default boolean remote() { return false; }
     default String match() { return null; }
-    default void approve() {}
     default String grant() { return null; }
 }

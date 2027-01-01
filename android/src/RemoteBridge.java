@@ -19,6 +19,9 @@ final class RemoteBridge implements ScreenChannel {
     private final Runnable onPair, onStop;
     private final SecureRandom rng = new SecureRandom();
     private final String pin = String.format(Locale.ROOT, "%08d", rng.nextInt(100_000_000));
+    private final String choices = drawChoices();
+    private volatile char selected;
+    private volatile boolean mismatched;
     private final String topic = "realtime:zilmivo-v2-" + pin;
     private final ScheduledExecutorService loop = Executors.newSingleThreadScheduledExecutor();
     private final long start = System.nanoTime();
@@ -42,6 +45,17 @@ final class RemoteBridge implements ScreenChannel {
     public String code() { return !joined || approved || closing || closed ? null : pin; }
     public boolean remote() { return true; }
     public String match() { return number; }
+    private String drawChoices() {
+        StringBuilder digits = new StringBuilder();
+        while (digits.length() < 3) {
+            String digit = Integer.toString(rng.nextInt(10));
+            if (digits.indexOf(digit) < 0) digits.append(digit);
+        }
+        return digits.toString();
+    }
+    String choices() { return choices; }
+    boolean canChoose() { return selected != 0 && !approved && !expired(); }
+    boolean mismatched() { return mismatched; }
     public boolean isPaired() { return approved && !closing && !closed; }
     long pairingSecondsLeft() {
         return Math.max(0, PAIRING_SECONDS - TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - start));
@@ -134,7 +148,8 @@ final class RemoteBridge implements ScreenChannel {
             if (kind.equals("knock") && !approved) {
                 String viewer = data.getString("key");
                 if (peer == null) exchange(viewer);
-                if (viewer.equals(peer)) publish("hello", new JSONObject().put("key", publicKey).put("to", viewer));
+                if (viewer.equals(peer)) publish("hello", new JSONObject().put("key", publicKey)
+                        .put("to", viewer).put("numberMatch", true));
             } else if (kind.equals("control") && receiveKey != null) {
                 String control = open(data.getString("packet"));
                 if ("stop".equals(control)) { failed(); return; }
@@ -147,7 +162,14 @@ final class RemoteBridge implements ScreenChannel {
                 }
                 if ("ready".equals(control)) {
                     lastContact = System.nanoTime();
+                    if (!ready) push(("choices:" + choices).getBytes(UTF_8));
                     ready = true;
+                } else if (!closing && !approved && ready && selected == 0 && !expired()
+                        && control.startsWith("pick:") && control.length() == 6
+                        && choices.indexOf(control.charAt(5)) >= 0) {
+                    // One selection per session. Only a local tap can start capture.
+                    selected = control.charAt(5);
+                    push(("picked:" + selected).getBytes(UTF_8));
                 }
             }
         } catch (Exception ignored) { /* Ignore unrelated or unauthenticated broadcasts. */ }
@@ -198,9 +220,16 @@ final class RemoteBridge implements ScreenChannel {
         byte[] packet = ByteBuffer.allocate(28 + plain.length).put(iv).put(aes.doFinal(plain)).array();
         publish("screen", new JSONObject().put("packet", Base64.getEncoder().encodeToString(packet)));
     }
-    public void approve() {
+    void choose(char digit) {
+        if (!canChoose()) return;
         enqueue(() -> {
-            if (closing || approved || !ready || number == null || expired() || System.nanoTime()-lastContact > 12_000_000_000L) return;
+            if (!canChoose() || number == null) return;
+            if (System.nanoTime() - lastContact > 12_000_000_000L) { failed(); return; }
+            if (digit != selected) {
+                mismatched = true;
+                failed();
+                return;
+            }
             approved = true;
             onPair.run();
         });
@@ -225,7 +254,8 @@ final class RemoteBridge implements ScreenChannel {
         closing = true;
         latest = null;
         enqueue(() -> {
-            try { if (sendKey != null && socket != null && socket.isOpen()) push("stop".getBytes(UTF_8)); }
+            try { if (sendKey != null && socket != null && socket.isOpen())
+                push((mismatched ? "mismatch" : "stop").getBytes(UTF_8)); }
             catch (Exception ignored) {}
             closed = true;
             if (socket != null) socket.close();

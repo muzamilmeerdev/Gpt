@@ -5,7 +5,7 @@ import { AUTO_DURATION, AUTO_LIMIT, SAMPLE_HEIGHT, SAMPLE_WIDTH, ScreenMonitor }
 import { languages, LIVE_FRAME_LIMIT, type Language, type LiveStep } from "@/lib/live-guide";
 import { speechRecognition, type Recognition } from "./speech";
 import { connectPhone, enablePhoneVoice, type PhoneSession } from "@/lib/android-screen";
-import { connectRemote } from "@/lib/remote-screen";
+import { connectRemote, type ViewerCheck } from "@/lib/remote-screen";
 import { discoverPhones, type ScreenDevice } from "@/lib/screen-devices";
 import { screenApk, screenName, screenVersion } from "@/lib/site";
 import { ScreenQrScanner } from "./screen-qr-scanner";
@@ -71,7 +71,7 @@ function DeviceList({ phone, select, dismiss }: {
       <button className="live-primary" onClick={() => setAttempt(1)}>Show my phone</button>
     </> : state === "online" ? <>
       <p>On the other device, sign in to this same account and open <strong>Connect another device</strong>. Select your phone.</p>
-      <p>Once the other device shows six digits, return to <strong>{screenName}</strong> on this phone. Allow only if the numbers match.</p>
+      <p>Return to <strong>{screenName}</strong> on this phone. Check that the session IDs match, then tap the number the viewer picked to share.</p>
     </> : state === "connecting" ? <p>Keep this page open.</p> :
       <p>Start a new session in the Android app and use its 8-digit code on the viewer.</p>}
     <button className="live-secondary" onClick={dismiss}>{attempt && state === "online" ? "Stop listing phone" : "Close"}</button>
@@ -104,7 +104,7 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null, connec
   const [source, setSource] = useState<"screen" | "android" | "image" | null>(null);
   const [androidSetup, setAndroidSetup] = useState(connectOnly || !!voiceLink);
   const [phoneMode, setPhoneMode] = useState<"local" | "remote" | "voice">(voiceLink ? "voice" : "remote");
-  const [comparison, setComparison] = useState("");
+  const [comparison, setComparison] = useState<ViewerCheck | null>(null);
   const [waitingForScreen, setWaitingForScreen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(false);
@@ -162,7 +162,7 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null, connec
     setAndroidSetup(connectOnly);
     setPhoneMode("remote");
     setScanning(false);
-    setComparison("");
+    setComparison(null);
     setWaitingForScreen(false);
     setFullscreen(false);
     setVoiceEnabled(false);
@@ -527,8 +527,20 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null, connec
               </> : waitingForScreen ? <div className="phone-check" role="status">
                 <span>Viewer approved</span>
                 <p>On the sharing phone, switch to the app you selected. Waiting for the first image…</p>
+              </div> : comparison?.digits ? <div className="phone-check number-check">
+                <span>{comparison.selected ? "Waiting for the phone" : "Pick a number"}</span>
+                <div className="number-options" role="group" aria-label="Choose one number" dir="ltr">
+                  {comparison.digits.split("").map(digit =>
+                    <button type="button" key={digit} aria-pressed={comparison.selected === digit}
+                      disabled={!!comparison.selected} onClick={() => comparison.pick(digit)}>{digit}</button>
+                  )}
+                </div>
+                <p role="status">{comparison.confirmed
+                  ? <>Tell the phone owner to tap <b>{comparison.selected}</b> to share their screen.</>
+                  : comparison.selected ? "Sending your choice…" : "Check that the session IDs match. Choose one number and tell the phone owner."}</p>
+                <small>Session ID <b dir="ltr">{comparison.number}</b></small>
               </div> : comparison ? <div className="phone-check" role="status">
-                <span>Compare on both devices</span><strong>{comparison}</strong>
+                <span>Compare on both devices</span><strong>{comparison.number}</strong>
                 Ask the phone owner to check this number and tap Allow only if it matches.
               </div> : <>
                 {phoneMode === "remote" ? <>

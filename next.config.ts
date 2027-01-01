@@ -12,10 +12,10 @@ const nextConfig: NextConfig = {
     return [
       { source: "/new-gpt.png", destination: "/opengraph-image", permanent: false },
       { source: "/zilmivo-ai.png", destination: "/opengraph-image", permanent: false },
-      ...["zilmivo-ai-1.0.apk", "muzamil-mir-ai-1.1.apk", "muzamil-mir-ai-1.2.apk", "muzamil-mir-ai-1.3.apk", "muzamil-mir-ai-1.4.apk"].map(file => ({
+      ...["zilmivo-ai-1.0.apk", "muzamil-mir-ai-1.1.apk", "muzamil-mir-ai-1.2.apk", "muzamil-mir-ai-1.3.apk", "muzamil-mir-ai-1.4.apk", "muzamil-mir-ai-1.5.apk"].map(file => ({
         source: "/" + file, destination: "/" + releases.chat.file, permanent: false,
       })),
-      ...["zilmivo-screen-1.0.apk", "zilmivo-screen-2.0.apk", "zilmivo-screen-3.0.apk", "zilmivo-screen-3.1.apk", "muzamil-mir-screen-3.2.apk", "muzamil-mir-screen-3.3.apk", "muzamil-mir-screen-3.4.apk", "muzamil-mir-screen-3.5.apk", "muzamil-mir-screen-3.6.apk"].map(file => ({
+      ...["zilmivo-screen-1.0.apk", "zilmivo-screen-2.0.apk", "zilmivo-screen-3.0.apk", "zilmivo-screen-3.1.apk", "muzamil-mir-screen-3.2.apk", "muzamil-mir-screen-3.3.apk", "muzamil-mir-screen-3.4.apk", "muzamil-mir-screen-3.5.apk", "muzamil-mir-screen-3.6.apk", "muzamil-mir-screen-3.7.apk"].map(file => ({
         source: "/" + file, destination: "/" + releases.screen.file, permanent: false,
       })),
     ];

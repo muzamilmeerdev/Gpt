@@ -21,10 +21,25 @@ public class RemoteTest {
             for (int i=0; i<200 && b.match()==null; i++) Thread.sleep(100);
             if (b.match()==null || b.isPaired()) throw new Exception("Missing comparison or premature access");
             System.out.println("MATCH " + b.match());
-            String input = new java.io.BufferedReader(new java.io.InputStreamReader(System.in)).readLine();
+            java.io.BufferedReader viewer = new java.io.BufferedReader(new java.io.InputStreamReader(System.in));
+            String input = viewer.readLine();
             if (!b.match().equals(input)) throw new Exception("Different comparison numbers");
-            for (int i=0; i<60 && !b.isPaired(); i++) { b.approve(); Thread.sleep(100); }
-            if (!b.isPaired()) throw new Exception("Missing ready signal");
+            assert !b.canChoose();
+            b.choose(b.choices().charAt(0));
+            System.out.println("WAITING");
+            String choices = viewer.readLine();
+            assert choices.equals(b.choices()) && choices.matches("[0-9]{3}") && choices.chars().distinct().count() == 3;
+            assert b.canChoose() && !b.isPaired();
+            boolean wrong = args.length > 0 && args[0].equals("--wrong");
+            b.choose(choices.charAt(wrong ? 2 : 1));
+            for (int i=0; i<60 && !b.isPaired() && !b.expired(); i++) Thread.sleep(100);
+            if (wrong) {
+                assert b.mismatched() && !b.isPaired() && b.expired();
+                b.choose(choices.charAt(1));
+                assert !b.isPaired();
+                return;
+            }
+            if (!b.isPaired()) throw new Exception("Matching number did not start sharing");
             assert b.code() == null && !b.expired();
             byte[] sample = new byte[172000];
             java.util.Arrays.fill(sample, (byte)'a');

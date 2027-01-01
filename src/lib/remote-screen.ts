@@ -44,8 +44,16 @@ export async function createViewer(topic: string) {
 
 type Link = Awaited<ReturnType<Awaited<ReturnType<typeof createViewer>>["exchange"]>>;
 
+export type ViewerCheck = {
+  number: string;
+  digits: string;
+  selected: string;
+  confirmed: boolean;
+  pick: (digit: string) => void;
+};
+
 export function connectRemote(
-  pin: string, canvas: HTMLCanvasElement, match: (value: string) => void,
+  pin: string, canvas: HTMLCanvasElement, match: (value: ViewerCheck) => void,
   onReady: () => void, onEnd: (reason: string) => void,
   video?: HTMLVideoElement, onVideo?: (streaming: boolean) => void,
   onWaitingForScreen?: () => void,
@@ -61,6 +69,7 @@ export function connectRemote(
   let direct: RTCPeerConnection | undefined;
   let canStream = !!video && typeof RTCPeerConnection !== "undefined";
   let streaming = false, approved = false;
+  let digits = "", selected = "", confirmed = false;
   let interrupted: ReturnType<typeof setTimeout> | undefined;
   const candidates: RTCIceCandidateInit[] = [];
   let sending = Promise.resolve(), receiving = Promise.resolve();
@@ -80,6 +89,15 @@ export function connectRemote(
       if (!stopped) publish("control", { packet });
     }).catch(() => end("The connection was interrupted."));
     return sending;
+  }
+  function showCheck() {
+    if (link && !stopped && !approved && !last) match({ number: link.number, digits, selected, confirmed, pick });
+  }
+  function pick(digit: string) {
+    if (stopped || approved || last || selected || digit.length !== 1 || !digits.includes(digit)) return;
+    selected = digit;
+    showCheck();
+    void control("pick:" + digit);
   }
   function closeVideo() {
     canStream = false;
@@ -183,6 +201,16 @@ export function connectRemote(
     if (data[0] === 123) return signal(data);
     if (data.byteLength < 20) {
       const command = new TextDecoder().decode(data);
+      if (command === "mismatch") return end("The numbers didn’t match. Nothing was shared. Connect again using a new code.");
+      if (!digits && /^choices:[0-9]{3}$/.test(command)) {
+        const choices = command.slice(8);
+        if (new Set(choices).size !== 3) return end("Invalid numbers. Reconnect using a new code.");
+        digits = choices;
+        showCheck();
+      } else if (selected && command === "picked:" + selected) {
+        confirmed = true;
+        showCheck();
+      }
       // A legacy 3.5 app-only connection never produces screen frames.
       if (command === "app:paired" && !last) return end("Update Screen on the sharing phone, tap Connect screen and pair with the new code.");
       if (command === "stop") end();
@@ -237,7 +265,8 @@ export function connectRemote(
             if (canStream) await control("video");
             await control("ready");
             if (stopped) return;
-            match(link.number);
+            // Screen through 3.7 uses the six-digit comparison and its own Allow prompt.
+            if (payload.numberMatch !== true && !digits) showCheck();
           } finally { exchanging = false; }
         } else if (event === "screen" && link) {
           const active = link;

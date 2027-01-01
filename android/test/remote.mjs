@@ -6,22 +6,23 @@ import { parseScreenQr } from "../../src/lib/screen-devices.ts";
 import jsQR from "jsqr";
 
 // Explicit network integration test with one synthetic payload, no device or screen access.
-const child = spawn(process.argv[2], ["-ea", "-cp", "build/bridge-test;build/screen-libs/*", "app.zilmivo.screen.RemoteTest"], {stdio:["pipe","pipe","inherit"]});
+const wrong = process.argv.includes("--wrong");
+const child = spawn(process.argv[2], ["-ea", "-cp", "build/bridge-test;build/screen-libs/*", "app.zilmivo.screen.RemoteTest", ...(wrong ? ["--wrong"] : [])], {stdio:["pipe","pipe","inherit"]});
 const errors = [];
 let viewer, socket, link, number, topic, nonce = 0;
-let ended = false, frames = 0;
+let ended = false, frames = 0, choices = "", picked = false, mismatch = false;
 const send = (event, payload) => socket.send(JSON.stringify({topic,event,ref:String(++nonce),payload}));
 const broadcast = (event, payload) => send("broadcast", {type:"broadcast",event,payload});
 const compare = async () => {
   if (!number || !link) return;
   assert.equal(link.number, number);
   console.log("Comparison matches. Testing explicit approval.");
-  broadcast("control", {packet:await link.seal("ready")});
-  child.stdin.end(number+"\n");
+  child.stdin.write(number+"\n");
 };
 const timeout = setTimeout(()=>{child.kill(); socket?.close(); console.error("Timed out");process.exitCode=1},45000);
 createInterface({input:child.stdout}).on("line", async line=>{
   if(line==="ENDED"){ ended = true; return; }
+  if(line==="WAITING"){ broadcast("control", {packet:await link.seal("ready")}); return; }
   if(line.startsWith("MATCH ")){ number = line.substring(6); await compare();return; }
   if(!line.startsWith("QR ")) return;
   const pixels = new Uint8ClampedArray(Buffer.from(line.substring(3), "base64"));
@@ -37,6 +38,7 @@ createInterface({input:child.stdout}).on("line", async line=>{
     const p=JSON.parse(msg.data);
     if(p.event==="phx_reply") return broadcast("knock",{key:viewer.publicKey});
     if(p.payload.event==="hello"){
+      assert.equal(p.payload.payload.numberMatch,true);
       assert.equal(p.payload.payload.to,viewer.publicKey);
       link = await viewer.exchange(p.payload.payload.key);
       await compare();
@@ -44,7 +46,25 @@ createInterface({input:child.stdout}).on("line", async line=>{
     if(p.payload.event==="screen"){
       const packet=p.payload.payload.packet;
       const value=new TextDecoder().decode(await link.open(packet));
+      if(value.startsWith("choices:")){
+        choices=value.slice(8);
+        assert.match(choices,/^[0-9]{3}$/);
+        assert.equal(new Set(choices).size,3);
+        for(const command of ["pick:x","pick:"+choices[1],"pick:"+choices[2]]) {
+          broadcast("control",{packet:await link.seal(command)});
+        }
+        return;
+      }
+      if(value.startsWith("picked:")){
+        assert.equal(picked,false);
+        assert.equal(value,"picked:"+choices[1]);
+        picked=true;
+        child.stdin.end(choices+"\n");
+        return;
+      }
+      if(value==="mismatch"){assert.ok(wrong); mismatch=true;return;}
       if(value==="live"||value==="stop")return;
+      assert.ok(picked && !wrong);
       assert.ok(value.length === 172000 && value === "a".repeat(172000));
       await assert.rejects(link.open(packet));
       if (++frames === 1) {
@@ -60,4 +80,11 @@ createInterface({input:child.stdout}).on("line", async line=>{
     }
   };
 });
-child.on("exit", code=>{clearTimeout(timeout);socket?.close();if(code!==0||!ended||frames<2)errors.push("view-only session failed");assert.deepEqual(errors,[]);console.log("Remote test passed")});
+child.on("exit", async code=>{
+  clearTimeout(timeout);
+  if (wrong && !mismatch) await new Promise(resolve=>setTimeout(resolve,1500));
+  socket?.close();
+  if(code!==0 || !ended || !picked || (wrong ? !mismatch || frames!==0 : frames<2)) errors.push("view-only session failed");
+  assert.deepEqual(errors,[]);
+  console.log(wrong ? "PASS wrong choice ended session without frames" : "PASS matching choice, preview and disconnect");
+});

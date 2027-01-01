@@ -75,6 +75,33 @@
 .phone-check { padding: 20px; background: var(--wash); border-radius: 18px; text-align: center; font-size: 14px; }
 .phone-check span { font-weight: 600; }
 .phone-check strong { display: block; font-size: 36px; font-variant-numeric: tabular-nums; color: var(--accent); margin: 10px 0; letter-spacing: .1em; }
+.number-check { padding: 20px 14px 16px; }
+.number-check > span { font-size: 17px; letter-spacing: -.02em; }
+.number-check small { display: block; margin-top: 14px; font-size: 13px; color: var(--muted); }
+.number-check b { color: var(--text); font-variant-numeric: tabular-nums; }
+.number-check small b { margin-left: 5px; letter-spacing: .08em; }
+.number-options { display: flex; justify-content: center; gap: clamp(10px, 4vw, 18px); margin: 18px 0; }
+.number-options button {
+  width: min(27%, 72px);
+  min-width: 44px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  color: var(--accent);
+  background: var(--panel);
+  font-size: clamp(23px, 7vw, 29px);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.number-options button:hover:enabled, .number-options button:focus-visible { border-color: var(--accent); }
+.number-options button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.number-options button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--panel);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 14%, transparent);
+  opacity: 1;
+}
 .phone-pair button:only-child, .phone-pair input[hidden] + button { width: 100%; }
 .phone-steps a, .phone-back { color: var(--accent); font-weight: 600; text-underline-offset: 3px; text-decoration: underline; }
 .phone-back { align-self: flex-start; font-size: 14px; }

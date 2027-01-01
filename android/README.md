@@ -11,7 +11,7 @@ Install the signed APK on the Android 10+ phone that will share its screen. Star
 ## Modes
 
 - **Voice assistant**. Sign in to Muzamil Mir’s AI in Chrome first. Open ⋮ → Voice assistant, choose a spoken language and allow notifications and the microphone. Tap Enable in Chrome → Enable voice. If needed, paste the code into Live → Voice assistant. Allow local access if Chrome asks. Leave Chrome and the companion in Recents. Open the desired app and tap Ask in the notification. Close the shade and speak. Pause voice stops listening. Each conversation pauses on silence, after three replies or after one minute.
-- **Connect screen**. On the phone, tap Connect screen and approve Android’s sharing prompt. On a laptop or another phone, sign in and open Connect another device in the sidebar or visit [the pairing screen](https://muzamil-chat.vercel.app/#connect). Scan the QR or enter the eight digits. Compare the six digits on both devices before approving the viewer on the phone. Switch to the app you chose. Live video uses P2P. If the direct connection fails, an encrypted preview travels through the relay. Only video is shared.
+- **Connect screen**. On the phone, tap Connect screen and approve Android’s sharing prompt. On a laptop or another phone, sign in and open Connect another device in the sidebar or visit [the pairing screen](https://muzamil-chat.vercel.app/#connect). Scan the QR or enter the eight digits. Compare the session IDs. The viewer chooses one of three numbers and tells the phone owner. Tapping the same number on the phone authorizes sharing. A different number or Decline ends the request. Switch to the app you chose. Live video uses P2P. If the direct connection fails, an encrypted preview travels through the relay. Only video is shared.
 - **Chrome on this phone**. Open ⋮ → Chrome on this phone. Copy the code into Live → This phone in Chrome. Allow local access if prompted. Use split screen for Auto guide.
 
 Stop sharing from the app or its notification. Pairing expires after two minutes. In Screen 3.7 and later, connected viewers have no fixed time limit. Locking the phone, revoking projection, disconnecting or losing contact ends capture. The separate Voice assistant session still expires after ten minutes. The viewer can save what is visible. Avoid sharing sensitive content.
@@ -43,6 +43,7 @@ if ((Get-FileHash $json).Hash -ne '3EA61B2A06E31EDF1C91134FE9106B0EBB16628BE169F
 & "$bin\java.exe" -ea -cp 'build/bridge-test;build/screen-libs/*' app.zilmivo.screen.BridgeTest
 # Optional QR and Realtime integration with a synthetic payload and the project's Supabase publishable key
 node --env-file=.env.local android/test/remote.mjs "$bin\java.exe"
+node --env-file=.env.local android/test/remote.mjs "$bin\java.exe" --wrong
 ```
 
 Keep the existing signing identity under the ignored data/android-signing folder. Windows DPAPI protects the password for the current user. Back up both securely. Never commit either. Update the manifest and public/android-releases.json together. Increment versionCode and use a major.minor filename. Rebuild the APK before publishing the release metadata. If changing domains, update LocalBridge.ORIGIN and the app instructions and distribute a rebuilt APK.
