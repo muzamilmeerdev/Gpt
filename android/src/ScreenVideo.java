@@ -161,8 +161,14 @@ final class ScreenVideo implements PeerConnection.Observer {
                 .put("line",ice.sdpMLineIndex).toString());
         } catch (Exception e) { fail(); }
     }
+    private final Runnable connectionLost = this::fail;
     @Override public void onConnectionChange(PeerConnection.PeerConnectionState state) {
-        if (state == PeerConnection.PeerConnectionState.FAILED || state == PeerConnection.PeerConnectionState.DISCONNECTED) fail();
+        main.post(() -> {
+            if (closed) return;
+            if (state == PeerConnection.PeerConnectionState.FAILED) fail();
+            else if (state == PeerConnection.PeerConnectionState.DISCONNECTED) main.postDelayed(connectionLost, 4000);
+            else if (state == PeerConnection.PeerConnectionState.CONNECTED) main.removeCallbacks(connectionLost);
+        });
     }
     @Override public void onIceConnectionChange(PeerConnection.IceConnectionState state) {}
     @Override public void onIceGatheringChange(PeerConnection.IceGatheringState state) {}

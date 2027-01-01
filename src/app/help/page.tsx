@@ -61,40 +61,28 @@ export default function Help() {
       </details>
       <section id="android">
         <h2>Live screen sharing on Android</h2>
-        <p>Version 3.1 or earlier? <a href="/android#update">Open the Screen update</a> on the sharing phone. You can update without signing in or installing the chat app.</p>
-        <p>Stop sharing, download the APK and open it. Tap <strong>Update</strong> in Android. Keep the old app installed. Version {screenVersion} checks for future releases when opened and includes a <strong>Check for updates</strong> button.</p>
+        <p>Using an older version? <a href="/android#update">Open the Screen update</a> on the sharing phone. You can update without signing in or installing the chat app.</p>
+        <p>Stop sharing, download the APK and open it. Tap <strong>Update</strong> in Android. Keep the old app installed. Version {screenVersion} checks for future releases when opened and includes <strong>⋮ → Check for updates</strong>.</p>
         <p><a href={screenApk} download>Download {screenName} {screenVersion} (Android APK, 24 MB)</a> · Android 10 or later. This app comes directly from this site, outside Google Play. Install the update on the phone you want to share.</p>
         <details open>
           <summary>How do I see my phone on a laptop or another phone?</summary>
-          <p>On the laptop or second phone, sign in to the website and open <strong>Live → Android screen → Another device</strong>.</p>
-          <p>On the sharing phone, open {screenName} and tap <strong>Another device → Choose screen</strong>. Pick a single app where possible. Return to {screenName} after allowing Android to share.</p>
+          <p>On the laptop or second phone, sign in to the website and open <Link href="/#connect">Connect another device</Link> from the sidebar. You can also find it under <strong>Live</strong>.</p>
+          <p>On the sharing phone, open {screenName} and tap <strong>Connect screen</strong>. Pick a single app where possible. Return to {screenName} after allowing Android to share.</p>
           <p><strong>Scan QR</strong> on the website starts the viewer’s camera. Allow camera access and point it at the QR in {screenName}. The camera stops as soon as it reads the code.</p>
           <p><strong>Enter a code</strong> if you prefer. Type the 8 digits on the website and press <strong>Connect</strong>. Both options expire after two minutes. Only share the code with the intended viewer.</p>
           <p>Return to {screenName}. Compare the 6 digits with the viewer and tap <strong>Numbers match · Allow viewer → Allow</strong> only if they match. Switch to the app you chose. A protected screen can appear black.</p>
           <p>To find your own devices by name, sign in to the same account on both. Tap <strong>Show on my devices</strong> on the phone and confirm <strong>Show my phone</strong> in Chrome. Keep that tab open and select the phone under <strong>My devices</strong> on the viewer.</p>
-          <p><strong>Live video</strong> means a direct connection is active. If you see <strong>Preview</strong>, check that both devices have a stable connection. Try the same Wi-Fi network and start a new session. Preview updates about once per second. Remote viewing starts in view-only mode and shares no sound.</p>
-        </details>
-        <details>
-          <summary>How do I control the Screen app from a laptop or Android?</summary>
-          <p>On the sharing phone, open {screenName} 3.5 or later and tap <strong>Another device → Connect app only</strong>. Keep Screen open. On the other device, open <strong>Live → Android screen → Another device</strong>. Scan the QR or enter the eight digits. Confirm the six matching digits on the phone.</p>
-          <p>Choose <strong>Request app control</strong> on the viewer. The phone owner has 45 seconds to tap <strong>Allow this session</strong> or <strong>Deny</strong>. If video was on, it switches off. Both people can use the Screen panel, change text size, scroll Help and check off shared steps. The viewer can add up to eight steps.</p>
-          <p>Either person can tap <strong>Stop &amp; disconnect</strong>. Leaving Screen, locking the sharing phone or losing the connection also ends control. The session lasts at most ten minutes. Use a fresh code and approve again to reconnect.</p>
-        </details>
-        <details>
-          <summary>How do I control the shared preview?</summary>
-          <p>With Screen 3.4 or later, share video using <strong>Choose screen</strong>. On the viewer, choose <strong>Point &amp; zoom</strong> below the video. On the sharing phone, return to {screenName} or tap the sharing notification. Choose <strong>Allow this session</strong> or <strong>Deny</strong> within 45 seconds.</p>
-          <p>The viewer can click or tap to mark a spot, zoom up to 3× and drag to pan. Open {screenName} on the sharing phone to see the last marked image. Only the phone owner can tap buttons in other apps.</p>
-          <p>Either person can choose <strong>Stop control</strong> and keep viewing. A new session is required after refusal or revocation. Use <strong>Stop sharing</strong> to end the connection.</p>
+          <p><strong>Live video · P2P</strong> means a direct connection is active. If it drops, the viewer switches to a slower <strong>Preview · Relay</strong>. Try the same Wi-Fi network for smoother video. Use the full screen icon on supported browsers to enlarge the picture. This is a view-only connection without audio.</p>
         </details>
         <details open>
           <summary>How do I ask about another app by voice?</summary>
-          <p>In {screenName}, choose <strong>Voice assistant</strong> and a spoken language. Tap <strong>Choose screen</strong> and allow the microphone, notifications and screen sharing. Choose a single app for privacy. To ask which app you’ve switched to, share the entire screen only when all visible content is safe.</p>
-          <p>Tap <strong>Enable in Chrome → Enable voice</strong> on this phone. If the code isn’t filled in, use <strong>Copy code</strong>, then paste it into <strong>Live → Android screen → Voice</strong>. Allow local access if Chrome asks.</p>
+          <p>In {screenName}, tap <strong>⋮ → Voice assistant</strong> and choose a spoken language. Allow the microphone, notifications and screen sharing. Choose a single app for privacy. To ask which app you’ve switched to, share the entire screen only when all visible content is safe.</p>
+          <p>Tap <strong>Enable in Chrome → Enable voice</strong> on this phone. If the code isn’t filled in, use <strong>Copy code</strong>, then paste it into <strong>Live → Voice assistant</strong>. Allow local access if Chrome asks.</p>
           <p>Leave the app and Chrome in Recents. Open another app, pull down the {screenName} notification, tap <strong>Ask</strong>, close the notification shade and speak. Listen for the answer. Voice pauses on silence, after three replies or after one minute. Tap Ask to continue.</p>
         </details>
         <details>
           <summary>How do I use Chrome on the same phone?</summary>
-          <p>Choose <strong>Chrome on this phone</strong> in the app. Copy your code into <strong>Live → Android screen → This phone</strong> in Chrome. Allow local access. Keep both apps visible in split screen for Auto guide.</p>
+          <p>Choose <strong>⋮ → Chrome on this phone</strong> in the app. Copy your code into <strong>Live → This phone</strong> in Chrome. Allow local access. Keep both apps visible in split screen for Auto guide.</p>
         </details>
         <p>Use <strong>Stop sharing</strong> in the Android app or notification. Locking the screen ends the session. All modes stop after ten minutes. Some protected screens appear blank.</p>
       </section>

@@ -34,42 +34,32 @@ final class RemoteBridge implements ScreenChannel {
     private int ref;
     private volatile byte[] latest;
     private byte[] previous;
-    final SharedFocus focus;
-    final AppSession app;
-    final boolean appOnly;
 
     RemoteBridge(Runnable onPair, Runnable onStop) {
-        this(onPair, onStop, () -> {});
-    }
-    RemoteBridge(Runnable onPair, Runnable onStop, Runnable onFocus) {
-        this(onPair, onStop, onFocus, false);
-    }
-    RemoteBridge(Runnable onPair, Runnable onStop, Runnable onFocus, boolean appOnly) {
-        this.appOnly = appOnly;
         this.onPair = onPair;
         this.onStop = onStop;
-        focus = new SharedFocus(this::signal, onFocus);
-        app = new AppSession(this::signal, onFocus);
     }
-    static long nowMs() { return System.nanoTime() / 1000000L; }
-    boolean present() { return isPaired() && !expired() && System.nanoTime() - lastContact < 8000000000L; }
-    public String code() { return !joined || approved || closed ? null : pin; }
+    public String code() { return !joined || approved || closing || closed ? null : pin; }
     public boolean remote() { return true; }
     public String match() { return number; }
     public boolean isPaired() { return approved && !closing && !closed; }
+    long secondsLeft() {
+        return Math.max(0, (approved ? 600L : 120L) - TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - start));
+    }
     public boolean expired() {
         long now = System.nanoTime();
-        return closed || now - start > (approved ? 600L : 120L) * 1_000_000_000L ||
+        return closing || closed || secondsLeft() == 0 ||
                 (approved && now - lastContact > 24_000_000_000L);
     }
-    public void setFrame(byte[] jpeg) { if (isPaired() && !appOnly && !app.active() && jpeg.length <= 172000) latest = jpeg; }
+    public void setFrame(byte[] jpeg) { if (isPaired() && jpeg.length <= 172000) latest = jpeg; }
 
     void onVideo(java.util.function.Consumer<String> callback) { receiveVideo = callback; }
     boolean wantsVideo() { return wantsVideo && isPaired(); }
+    boolean liveVideo() { return playing && isPaired(); }
     void signal(String data) {
         enqueue(() -> {
             if (!isPaired()) return;
-            if ("fallback".equals(data)) playing = false;
+            if ("fallback".equals(data)) { playing = false; previous = null; }
             try { push(data.getBytes(UTF_8)); } catch (Exception e) { failed(); }
         });
     }
@@ -149,20 +139,10 @@ final class RemoteBridge implements ScreenChannel {
             } else if (kind.equals("control") && receiveKey != null) {
                 String control = open(data.getString("packet"));
                 if ("stop".equals(control)) { failed(); return; }
-                if (app.busy() && !present()) { failed(); return; }
-                if (control.startsWith("app:")) {
-                    if (present() && focus.state() != SharedFocus.State.ASKED && focus.state() != SharedFocus.State.ACTIVE)
-                        app.receive(control, nowMs());
-                    return;
-                }
-                if (control.startsWith("focus:")) {
-                    if (present() && !appOnly && !app.busy() && control.length() < 48) focus.receive(control, nowMs(), latest);
-                    return;
-                }
                 if ("video".equals(control)) wantsVideo = true;
-                if (isPaired() && !app.active() && wantsVideo && receiveVideo != null) {
+                if (isPaired() && wantsVideo && receiveVideo != null) {
                     if ("playing".equals(control)) playing = true;
-                    if ("fallback".equals(control)) playing = false;
+                    if ("fallback".equals(control)) { playing = false; previous = null; }
                     if ("playing".equals(control) || "fallback".equals(control) || control.startsWith("{"))
                         receiveVideo.accept(control);
                 }
@@ -229,17 +209,12 @@ final class RemoteBridge implements ScreenChannel {
 
     private void pulse() {
         try {
-            focus.check(nowMs(), present());
-            if (app.busy() && !present()) { failed(); return; }
-            app.check(nowMs(), present());
             if (expired()) { failed(); return; }
             if (socket == null || !socket.isOpen()) return;
             if (++tick % 15 == 0) emit("heartbeat", new JSONObject());
             if (!isPaired() || socket.hasBufferedData()) return;
-            if (appOnly && !app.active()) { push("app:paired".getBytes(UTF_8)); return; }
             byte[] current = latest;
-            if (app.active()) { previous = latest = null; }
-            if (!app.active() && !playing && current != null && (tick-lastImage >= 8 || !Arrays.equals(previous,current))) {
+            if (!playing && current != null && (tick-lastImage >= 8 || !Arrays.equals(previous,current))) {
                 push(current);
                 previous = current;
                 lastImage = tick;
@@ -249,8 +224,6 @@ final class RemoteBridge implements ScreenChannel {
     public synchronized void close() {
         if (closing || closed) return;
         closing = true;
-        app.close();
-        focus.stop();
         latest = null;
         enqueue(() -> {
             try { if (sendKey != null && socket != null && socket.isOpen()) push("stop".getBytes(UTF_8)); }

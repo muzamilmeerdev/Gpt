@@ -5,9 +5,7 @@ import { AUTO_DURATION, AUTO_LIMIT, SAMPLE_HEIGHT, SAMPLE_WIDTH, ScreenMonitor }
 import { languages, LIVE_FRAME_LIMIT, type Language, type LiveStep } from "@/lib/live-guide";
 import { speechRecognition, type Recognition } from "./speech";
 import { connectPhone, enablePhoneVoice, type PhoneSession } from "@/lib/android-screen";
-import { connectRemote, type AppView, type FocusPoint, type FocusState, type PreviewControls } from "@/lib/remote-screen";
-import { SessionPanel } from "./session-panel";
-import { PreviewBar, SharedFeed } from "./preview-control";
+import { connectRemote } from "@/lib/remote-screen";
 import { discoverPhones, type ScreenDevice } from "@/lib/screen-devices";
 import { screenApk, screenName, screenVersion } from "@/lib/site";
 import { ScreenQrScanner } from "./screen-qr-scanner";
@@ -72,26 +70,24 @@ function DeviceList({ phone, select, dismiss }: {
       <p>Check this code in {screenName}. Show the phone name and temporary code to your other signed-in devices for up to two minutes. You still approve the viewer in the Android app.</p>
       <button className="live-primary" onClick={() => setAttempt(1)}>Show my phone</button>
     </> : state === "online" ? <>
-      <p>On the other device, sign in to this same account and open <strong>Live → Android screen → Another device</strong>. Select your phone.</p>
+      <p>On the other device, sign in to this same account and open <strong>Connect another device</strong>. Select your phone.</p>
       <p>Once the other device shows six digits, return to <strong>{screenName}</strong> on this phone. Allow only if the numbers match.</p>
     </> : state === "connecting" ? <p>Keep this page open.</p> :
       <p>Start a new session in the Android app and use its 8-digit code on the viewer.</p>}
     <button className="live-secondary" onClick={dismiss}>{attempt && state === "online" ? "Stop listing phone" : "Close"}</button>
   </>;
+  if (!devices.length) return null;
   return <div className="device-list">
     <strong>My devices</strong>
     {devices.map(item => <button className="live-primary" key={item.pin} onClick={() => select(item)}>{item.name} · Connect</button>)}
-    {!devices.length && <span>{state === "expired" || state === "unavailable"
-      ? "No devices found. Scan the QR or enter a code."
-      : "On the phone, tap Show on my devices in the Android app, then Show my phone in Chrome. Use this same account."}</span>}
-    {(state === "expired" || state === "unavailable") && <button className="phone-back" onClick={() => { setState("connecting"); setAttempt(n => n + 1); }}>Search again</button>}
   </div>;
 }
 
-export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
-  onDismiss: () => void; voiceLink?: string; deviceLink?: ScreenDevice | null;
+export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null, connectOnly = false }: {
+  onDismiss: () => void; voiceLink?: string; deviceLink?: ScreenDevice | null; connectOnly?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const liveView = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const phonePreview = useRef<HTMLCanvasElement>(null);
   const phone = useRef<PhoneSession | null>(null);
@@ -106,20 +102,13 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
   const microphone = useRef<Recognition | null>(null);
   const voice = useRef<SpeechSynthesisUtterance | null>(null);
   const [source, setSource] = useState<"screen" | "android" | "image" | null>(null);
-  const [androidSetup, setAndroidSetup] = useState(!!voiceLink);
+  const [androidSetup, setAndroidSetup] = useState(connectOnly || !!voiceLink);
   const [phoneMode, setPhoneMode] = useState<"local" | "remote" | "voice">(voiceLink ? "voice" : "remote");
   const [comparison, setComparison] = useState("");
+  const [waitingForScreen, setWaitingForScreen] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(false);
   const [streaming, setStreaming] = useState(false);
-  const [focus, setFocus] = useState<FocusState>("checking");
-  const [appView, setAppView] = useState<AppView>({ state: "checking", only: false });
-  const [controls, setControls] = useState<PreviewControls>();
-  const [mark, setMark] = useState<FocusPoint | null>(null);
-  function updateMark(point: FocusPoint | null) {
-    if (focus !== "active" || !phone.current?.fresh()) return;
-    setMark(point);
-    controls?.point(point);
-  }
   const [deviceName, setDeviceName] = useState("");
   const [pairCode, setPairCode] = useState(voiceLink);
   const [scanning, setScanning] = useState(false);
@@ -146,6 +135,9 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
 
   const release = useCallback(() => {
     session.current++;
+    if (liveView.current && document.fullscreenElement === liveView.current) {
+      void document.exitFullscreen().catch(() => {});
+    }
     pending.current?.abort();
     pending.current = null;
     monitor.current = new ScreenMonitor();
@@ -167,15 +159,14 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
   const reset = useCallback(() => {
     release();
     setSource(null);
-    setAndroidSetup(false);
+    setAndroidSetup(connectOnly);
+    setPhoneMode("remote");
     setScanning(false);
     setComparison("");
+    setWaitingForScreen(false);
+    setFullscreen(false);
     setVoiceEnabled(false);
     setStreaming(false);
-    setFocus("checking");
-    setAppView({ state: "checking", only: false });
-    setControls(undefined);
-    setMark(null);
     setDeviceName("");
     setPairCode("");
     setAuto(false);
@@ -192,18 +183,28 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
     setError("");
     setQuestion("");
     setContext({ goal: "", previous: "", count: 0 });
-  }, [release]);
+  }, [connectOnly, release]);
 
   useEffect(() => {
     const panel = dialog.current!;
     panel.showModal();
+    const updateFullscreen = () => setFullscreen(!!liveView.current && document.fullscreenElement === liveView.current);
+    document.addEventListener("fullscreenchange", updateFullscreen);
     window.addEventListener("pagehide", reset);
     return () => {
+      document.removeEventListener("fullscreenchange", updateFullscreen);
       window.removeEventListener("pagehide", reset);
       release();
       panel.close();
     };
   }, [release, reset]);
+
+  function toggleFullscreen() {
+    const view = liveView.current;
+    if (!view) return;
+    if (document.fullscreenElement === view) void document.exitFullscreen().catch(() => {});
+    else void view.requestFullscreen().catch(() => setEnlarged(true));
+  }
 
   function pairAndroid(code = pairCode) {
     if (choosing || source || phone.current || !/^[0-9]{8}$/.test(code)) return;
@@ -214,6 +215,7 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
     setPairCode("");
     const ready = () => {
       if (id !== session.current) return;
+      setWaitingForScreen(false);
       setChoosing(false);
       setSource("android");
       setAndroidSetup(false);
@@ -222,6 +224,7 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
     const fail = (reason: string) => {
       if (id !== session.current) return;
       reset();
+      setPhoneMode(phoneMode);
       setAndroidSetup(true);
       setError(reason);
     };
@@ -235,18 +238,8 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
         setVoiceEnabled(true);
       }).catch(() => fail(`Open Voice assistant in ${screenName} on this phone. Check your code and allow local access.`));
     } else if (phoneMode === "remote") {
-      const remote = connectRemote(code, phonePreview.current!, setComparison, ready, fail, video.current!, setStreaming,
-        state => {
-          if (id !== session.current) return;
-          setFocus(state);
-          if (state !== "active") setMark(null);
-        }, view => {
-          if (id !== session.current) return;
-          setAppView(view);
-          if (view.panel) setEnlarged(true);
-        });
-      phone.current = remote;
-      setControls(remote.preview);
+      phone.current = connectRemote(code, phonePreview.current!, setComparison, ready, fail, video.current!, setStreaming,
+        () => { if (id === session.current) setWaitingForScreen(true); });
     } else phone.current = connectPhone(pairCode, phonePreview.current!, ready, fail);
   }
 
@@ -461,14 +454,15 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
     return () => window.clearInterval(timer);
   }, [auto]);
 
+  const pairing = !source && androidSetup && phoneMode === "remote" && !scanning;
   return (
-    <dialog ref={dialog} className={`live-dialog${enlarged ? " expanded" : ""}`} aria-labelledby="live-title"
-      onCancel={(event) => { event.preventDefault(); if (scanning) setScanning(false); else if (appView.panel) reset(); else if (enlarged) setEnlarged(false); else onDismiss(); }}>
+    <dialog ref={dialog} className={`live-dialog${enlarged ? " expanded" : ""}${pairing ? " pairing" : ""}`} aria-labelledby="live-title"
+      onCancel={(event) => { event.preventDefault(); if (scanning) setScanning(false); else if (enlarged) setEnlarged(false); else onDismiss(); }}>
       <header className="live-header">
         <span className="app-mark" aria-hidden="true" />
         <h2 id="live-title">{screenName}</h2>
         {source && <button className="live-stop" onClick={reset}>
-          {appView.panel ? "Stop & disconnect" : viewing ? "Disconnect" : sharing ? "Stop sharing" : "Clear session"}
+          {viewing ? "Disconnect" : sharing ? "Stop sharing" : "Clear session"}
         </button>}
         <button className="icon-button" aria-label={`Close ${screenName}`} onClick={onDismiss}>×</button>
       </header>
@@ -476,14 +470,8 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
       <input ref={picker} type="file" hidden accept="image/png,image/jpeg,image/webp"
         onChange={(event) => { void chooseScreenshot(event.target.files?.[0]); event.target.value = ""; }} />
       <div className="live-layout">
-        <div className="live-view">
-          {viewing && appView.panel && controls && <SessionPanel panel={appView.panel} action={controls.action} />}
-          <div className="live-stage" hidden={!!appView.panel}>
-            {viewing && appView.only && <div className="app-wait">
-              <span className="app-mark" aria-hidden="true" />
-              <h3>App only · Video off</h3>
-              <p>Use the Screen app’s buttons, shared steps and scrolling once the phone owner approves.</p>
-            </div>}
+        <div ref={liveView} className="live-view">
+          <div className="live-stage">
             {scanning && <ScreenQrScanner
               onCode={pin => { if (scanning && phoneMode === "remote") pairAndroid(pin); }}
               onClose={reason => { setScanning(false); setError(reason); }} />}
@@ -498,55 +486,53 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
                 <path d="M7 5 40 20 26 24 19 39Z" />
               </svg>
             </div>}
-            <SharedFeed active={viewing && focus === "active"} video={video} preview={phonePreview}
-              streaming={streaming} mark={mark} update={updateMark}>
-              <video ref={video} hidden={(source !== "screen" && !streaming) || showFrame} autoPlay muted playsInline
-                disablePictureInPicture disableRemotePlayback aria-label="Live screen video" />
-              <canvas className="phone-preview" ref={phonePreview} hidden={source !== "android" || appView.only || showFrame || streaming} aria-label="Live Android screen" />
-            </SharedFeed>
+            <video ref={video} hidden={(source !== "screen" && !streaming) || showFrame} autoPlay muted playsInline
+              disablePictureInPicture disableRemotePlayback aria-label="Live screen video" />
+            <canvas className="phone-preview" ref={phonePreview} hidden={source !== "android" || showFrame || streaming} aria-label="Live Android screen" />
             <div className="live-still" hidden={!source || !showFrame} style={{ width: `min(100%, ${ratio * 100}cqh)` }}>
               <canvas ref={canvas} aria-label="Selected frame" />
               {step?.target && <span aria-hidden="true" className="live-pin"
                 style={{ left: (step.target.x / 10) + "%", top: (step.target.y / 10) + "%" }} />}
             </div>
           </div>
-          {viewing && !appView.panel && <PreviewBar state={focus} app={appView} controls={controls} mark={mark} update={updateMark} />}
-          {source && !appView.panel && !appView.only && <div className="live-toolbar">
-            <span className={sharing && !showFrame ? "live-badge" : ""}>{viewing ? (deviceName || "Android") + (streaming ? " · Live video" : " · Preview") : source === "image" ? "Screenshot" : showFrame ? "Last frame" : source === "android" ? "Android" : "Live preview"}</span>
+          {source && <div className="live-toolbar">
+            <span role="status" className={sharing && !showFrame ? "live-badge" : ""}>{viewing ? (streaming ? "Live video · P2P" : "Preview · Relay") + (deviceName ? " · " + deviceName : "") : source === "image" ? "Screenshot" : showFrame ? "Last frame" : source === "android" ? "Android" : "Live preview"}</span>
             {sharing && (step || showFrame) &&
               <button onClick={() => setShowFrame(!showFrame)}>{showFrame ? "Live view" : step?.target ? "Show marker" : "Last frame"}</button>}
             {source === "image" && <button disabled={busy || choosing} onClick={() => picker.current?.click()}>Replace</button>}
-            <button onClick={() => setEnlarged(!enlarged)}>{enlarged ? "Back" : "Enlarge"}</button>
+            {viewing && document.fullscreenEnabled && <button type="button" onClick={toggleFullscreen}
+              aria-label={fullscreen ? "Exit full screen" : "Full screen"} title={fullscreen ? "Exit full screen" : "Full screen"}>
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d={fullscreen ? "M9 3v6H3m12-6v6h6M3 15h6v6m6 0v-6h6" : "M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6"} />
+              </svg>
+            </button>}
+            {fullscreen ? <button className="live-stop" onClick={reset}>Disconnect</button>
+              : <button onClick={() => setEnlarged(!enlarged)}>{enlarged ? "Back" : "Enlarge"}</button>}
           </div>}
         </div>
 
         {!source ? (
           <section className={androidSetup ? "live-intro phone-setup" : "live-intro"}>
-            {(deviceLink || androidSetup) && !voiceEnabled && !choosing && !scanning && <ScreenUpdateNotice entry="pairing" />}
+            {(deviceLink || (androidSetup && phoneMode !== "remote")) && !voiceEnabled && !choosing && !scanning && <ScreenUpdateNotice entry="pairing" />}
             {deviceLink ? <DeviceList phone={deviceLink} select={() => {}} dismiss={onDismiss} /> : voiceEnabled ? <>
               <h3>Voice is ready</h3>
               <p>Switch to the app you want help with. Pull down the {screenName} notification and tap <strong>Ask</strong>. Close the notification shade and speak.</p>
               <p>You can leave Chrome in Recents. Tap <strong>Pause voice</strong> to stop listening or <strong>Stop sharing</strong> to end the session.</p>
               <button className="live-primary" onClick={onDismiss}>Done</button>
             </> : androidSetup ? <>
-              <h3>Android screen</h3>
-              <div className="phone-modes" role="group" aria-label="Android connection">
-                {(["remote", "voice", "local"] as const).map(mode =>
-                  <button key={mode} disabled={choosing} aria-pressed={phoneMode === mode}
-                    onClick={() => { setScanning(false); setPhoneMode(mode); setPairCode(""); setError(""); setComparison(""); }}>
-                    {mode === "remote" ? "Another device" : mode === "voice" ? "Voice" : "This phone"}
-                  </button>)}
-              </div>
+              <h3>{phoneMode === "remote" ? "Connect another device" : phoneMode === "voice" ? "Voice assistant" : "This phone"}</h3>
               {scanning ? <>
                 <p>Point the camera at the QR in <strong>{screenName}</strong> on the sharing phone. Scanning happens on this device.</p>
                 <button className="live-secondary" onClick={() => setScanning(false)}>Stop camera and enter code</button>
-              </> : comparison ? <div className="phone-check" role="status">
+              </> : waitingForScreen ? <div className="phone-check" role="status">
+                <span>Viewer approved</span>
+                <p>On the sharing phone, switch to the app you selected. Waiting for the first image…</p>
+              </div> : comparison ? <div className="phone-check" role="status">
                 <span>Compare on both devices</span><strong>{comparison}</strong>
                 Ask the phone owner to check this number and tap Allow only if it matches.
               </div> : <>
-                <p className="phone-steps"><a download href={screenApk}>Download {screenName} {screenVersion}</a> on the sharing phone or <a href="intent://screen/#Intent;scheme=zilmivo;package=app.zilmivo.screen;end">open the app</a>.</p>
                 {phoneMode === "remote" ? <>
-                  <p>On the phone, tap <strong>Another device</strong>. Use <strong>Connect app only</strong> for controls without video or <strong>Choose screen</strong> to share video. Stay in Screen to see the QR and code.</p>
+                  <p>On the Android phone, open {screenName} and tap <strong>Connect screen</strong>. Choose what to share and return to the app for your code.</p>
                   {!choosing && <>
                     <button className="live-primary" onClick={() => {
                       setError(""); setScanning(true); dialog.current?.scrollTo(0, 0);
@@ -559,8 +545,7 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
                     <span className="pair-divider">or enter the code</span>
                   </>}
                 </>
-                  : phoneMode === "voice" ? <p>Choose <strong>Voice assistant</strong> in the Android app. Enable a 10-minute voice session on this phone. Allow local access if prompted.</p>
-                  : <p>Select <strong>Chrome on this phone</strong> in the app. Choose a screen, copy the code and paste it here. Allow local access if asked.</p>}
+                  : <p>Open {screenName} and choose <strong>⋮ → {phoneMode === "voice" ? "Voice assistant" : "Chrome on this phone"}</strong>. Copy the code here and allow local access if asked.</p>}
               </>}
               {!scanning && <form className="phone-pair" onSubmit={event => { event.preventDefault(); pairAndroid(); }}>
                 <input hidden={!!comparison} aria-label="8-digit pairing code" autoComplete="off" type="text" inputMode="numeric" placeholder="8-digit code"
@@ -569,29 +554,34 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null }: {
                   : <button className="live-primary" type="submit" disabled={pairCode.length !== 8}>{phoneMode === "voice" ? "Enable voice" : "Connect"}</button>}
               </form>}
               {error && <p className="live-error" role="alert">{error}</p>}
+              {!choosing && !scanning && <p className="phone-steps"><a href={screenApk} download>Download {screenName} {screenVersion}</a> on the sharing phone.</p>}
               {phoneMode === "remote" && !choosing && !scanning &&
                 <DeviceList phone={null} dismiss={onDismiss} select={device => { setDeviceName(device.name); pairAndroid(device.pin); }} />}
               {choosing ? !comparison && <p role="status">Waiting for {screenName}…</p> :
-                <button className="phone-back" onClick={reset}>← Back to sharing options</button>}
+                !connectOnly && !scanning && <button className="phone-back" onClick={reset}>← Back to sharing options</button>}
             </> : <>
               <h3>Get help with what you see</h3>
               <p>{canShare ? "Share a tab or window and ask how to do something." : `On Android, connect the ${screenName} app for live help. You can also choose a screenshot on any device.`}</p>
               <div className="live-choices">
+                <button className="live-primary" disabled={choosing}
+                  onClick={() => { setError(""); setPhoneMode("remote"); setAndroidSetup(true); }}><ScreenIcon />Connect another device</button>
                 {canShare && <button className="live-primary" disabled={choosing} onClick={() => void share()}>
                   <ScreenIcon />{choosing ? "Opening…" : "Share screen"}
                 </button>}
-                <button className={canShare ? "live-secondary" : "live-primary"} disabled={choosing}
-                  onClick={() => { setError(""); setAndroidSetup(true); }}>Android screen</button>
                 <button className="live-secondary" disabled={choosing} onClick={() => picker.current?.click()}>Choose screenshot</button>
+                {!canShare && <div className="phone-tools">
+                  <button className="live-secondary" disabled={choosing} onClick={() => { setError(""); setPhoneMode("voice"); setAndroidSetup(true); }}>Voice assistant</button>
+                  <button className="live-secondary" disabled={choosing} onClick={() => { setError(""); setPhoneMode("local"); setAndroidSetup(true); }}>This phone</button>
+                </div>}
               </div>
             </>}
             {!androidSetup && error && <p className="live-error" role="alert">{error}</p>}
-            <p className="live-note">{voiceEnabled || (androidSetup && phoneMode === "voice") ? `When you ask, Android handles speech and ${screenName} sends a screen image and your words to Groq.` : deviceLink || (androidSetup && phoneMode === "remote") ? "App control and pointing each need separate approval on the phone. Direct video can reveal your IP to the viewer." : "Questions and Auto guide send images and context to Groq. Hide sensitive details before sharing."}</p>
+            <p className="live-note">{voiceEnabled || (androidSetup && phoneMode === "voice") ? `When you ask, Android handles speech and ${screenName} sends a screen image and your words to Groq.` : deviceLink || (androidSetup && phoneMode === "remote") ? "View only. Connect with someone you trust. Direct video can reveal your IP address to the other device." : "Questions and Auto guide send images and context to Groq. Hide sensitive details before sharing."}</p>
           </section>
         ) : viewing ? (
           <section className="live-guide">
-            <h3>{appView.only ? "App only" : "Viewing Android screen"}</h3>
-            <p>{appView.only ? "Video is off." : streaming ? "Live video is connected." : "Showing a slower preview. Try the same Wi-Fi network for live video."} Request permission to use the Screen panel. Other apps stay under the owner’s control.</p>
+            <h3>Viewing Android screen</h3>
+            <p>{streaming ? "Video is coming directly from the phone." : "A slower preview is arriving through the relay. For direct video, try the same Wi-Fi network."} If the screen is blank, ask the owner to open the app they chose to share.</p>
             <p className="live-note">The owner can end sharing at any time. No images from this view are sent to the AI.</p>
           </section>
         ) : (

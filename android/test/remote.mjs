@@ -9,7 +9,7 @@ import jsQR from "jsqr";
 const child = spawn(process.argv[2], ["-ea", "-cp", "build/bridge-test;build/screen-libs/*", "app.zilmivo.screen.RemoteTest"], {stdio:["pipe","pipe","inherit"]});
 const errors = [];
 let viewer, socket, link, number, topic, nonce = 0;
-let ended = false;
+let ended = false, frames = 0;
 const send = (event, payload) => socket.send(JSON.stringify({topic,event,ref:String(++nonce),payload}));
 const broadcast = (event, payload) => send("broadcast", {type:"broadcast",event,payload});
 const compare = async () => {
@@ -47,9 +47,17 @@ createInterface({input:child.stdout}).on("line", async line=>{
       if(value==="live"||value==="stop")return;
       assert.ok(value.length === 172000 && value === "a".repeat(172000));
       await assert.rejects(link.open(packet));
-      console.log("Synthetic preview received. Duplicate rejected.");
+      if (++frames === 1) {
+        // An older viewer may request controls. It should receive only the preview,
+        // including an immediate refresh when switching back from direct video.
+        for (const command of ["app:request", "focus:request", "video", "playing", "fallback"]) {
+          broadcast("control", {packet:await link.seal(command)});
+        }
+        return;
+      }
+      console.log("View-only preview refreshed after fallback.");
       broadcast("control", {packet:await link.seal("stop")});
     }
   };
 });
-child.on("exit", code=>{clearTimeout(timeout);socket?.close();if(code!==0||!ended)errors.push("connection did not end cleanly");assert.deepEqual(errors,[]);console.log("Remote test passed")});
+child.on("exit", code=>{clearTimeout(timeout);socket?.close();if(code!==0||!ended||frames<2)errors.push("view-only session failed");assert.deepEqual(errors,[]);console.log("Remote test passed")});

@@ -44,43 +44,11 @@ export async function createViewer(topic: string) {
 
 type Link = Awaited<ReturnType<Awaited<ReturnType<typeof createViewer>>["exchange"]>>;
 
-export type FocusState = "checking" | "legacy" | "view" | "asked" | "active" | "denied" | "off";
-export type FocusPoint = { x: number; y: number; zoom: number };
-export type PanelState = {
-  tab: "session" | "steps" | "help";
-  large: boolean;
-  steps: string[];
-  done: number;
-  position: number;
-  revision: number;
-};
-export type AppView = { state: FocusState; only: boolean; panel?: PanelState };
-export type PanelAction = PanelState["tab"] | "size" | "up" | "down" | `check:${number}` | `add:${string}`;
-
-function readPanel(json: string): PanelState | undefined {
-  const data = JSON.parse(json);
-  if (data && ["session", "steps", "help"].includes(data.tab) && typeof data.large === "boolean" &&
-      Array.isArray(data.steps) && data.steps.length <= 8 &&
-      data.steps.every((text: unknown) => typeof text === "string" && text.length <= 120) &&
-      Number.isInteger(data.done) && data.done >= 0 && data.done <= 255 &&
-      Number.isInteger(data.position) && data.position >= 0 && data.position <= 100 &&
-      Number.isSafeInteger(data.revision) && data.revision >= 0) return data;
-}
-
-export type PreviewControls = {
-  requestApp: () => void;
-  action: (action: PanelAction) => void;
-  request: () => void;
-  stop: () => void;
-  point: (point: FocusPoint | null) => void;
-};
-
 export function connectRemote(
   pin: string, canvas: HTMLCanvasElement, match: (value: string) => void,
   onReady: () => void, onEnd: (reason: string) => void,
   video?: HTMLVideoElement, onVideo?: (streaming: boolean) => void,
-  onFocus?: (state: FocusState) => void,
-  onApp?: (view: AppView) => void,
+  onWaitingForScreen?: () => void,
 ) {
   const topic = "realtime:zilmivo-v2-" + pin;
   const started = Date.now();
@@ -92,54 +60,10 @@ export function connectRemote(
   let streamNumber = 0;
   let direct: RTCPeerConnection | undefined;
   let canStream = !!video && typeof RTCPeerConnection !== "undefined";
-  let streaming = false;
+  let streaming = false, approved = false;
+  let interrupted: ReturnType<typeof setTimeout> | undefined;
   const candidates: RTCIceCandidateInit[] = [];
   let sending = Promise.resolve(), receiving = Promise.resolve();
-  let focus: FocusState = "checking", checks = 0;
-  let app: AppView = { state: "checking", only: false };
-  let appChecks = 0, askedAt = 0;
-  const busy = (s: FocusState) => s === "asked" || s === "active";
-  function appStatus(state: FocusState, panel?: PanelState) {
-    if (stopped || (app.state === state && app.panel?.revision === panel?.revision)) return;
-    app = { state, only: app.only, panel };
-    onApp?.(app);
-  }
-  function status(next: FocusState) {
-    if (focus === next || stopped) return;
-    focus = next;
-    onFocus?.(next);
-  }
-  const preview: PreviewControls = {
-    requestApp() {
-      if (stopped || !last || Date.now() - last > 6000 || app.state !== "view" || busy(focus)) return;
-      askedAt = Date.now();
-      appStatus("asked");
-      void control("app:request");
-    },
-    action(action) {
-      if (stopped || app.state !== "active" || Date.now() - last > 6000) return;
-      void control("app:" + action);
-    },
-    request() {
-      if (!stopped && last && !app.only && !busy(app.state) && focus === "view") {
-        status("asked");
-        void control("focus:request");
-      }
-    },
-    stop() {
-      if (!stopped && (focus === "asked" || focus === "active")) {
-        status("off");
-        void control("focus:stop");
-      }
-    },
-    point(mark) {
-      if (stopped || focus !== "active" || Date.now() - last > 6000) return;
-      if (!mark) { void control("focus:clear"); return; }
-      const { x, y, zoom } = mark;
-      if (![x, y].every(n => Number.isFinite(n) && n >= 0 && n <= 1) || ![1,2,3].includes(zoom)) return;
-      void control(`focus:mark:${Math.round(x*1000)}:${Math.round(y*1000)}:${zoom}`);
-    },
-  };
 
   function emit(event: string, payload: object) {
     if (socket?.readyState !== WebSocket.OPEN) return;
@@ -159,11 +83,13 @@ export function connectRemote(
   }
   function closeVideo() {
     canStream = false;
+    clearTimeout(interrupted);
     const old = direct;
     direct = undefined;
     old?.close();
     if (video) {
       video.onplaying = null;
+      video.onwaiting = null;
       video.srcObject = null;
     }
     if (!stopped && streaming) onVideo?.(false);
@@ -174,14 +100,20 @@ export function connectRemote(
     closeVideo();
     void control("fallback");
   }
+  // Give a brief network handoff time to recover. A stalled track can otherwise
+  // look live indefinitely while the separate pairing connection keeps working.
+  function checkPlayback() {
+    if (interrupted || !streaming || stopped) return;
+    interrupted = setTimeout(fallback, 4000);
+  }
+  function recovered() {
+    clearTimeout(interrupted);
+    interrupted = undefined;
+  }
   function firstFrame() {
     const first = !last;
     last = Date.now();
-    if (first) {
-      onReady();
-      if (onFocus && !app.only) void control("focus:hello");
-      if (onApp) void control("app:hello");
-    }
+    if (first) onReady();
   }
   async function signal(data: Uint8Array) {
     if (!video || !canStream || stopped) return;
@@ -197,7 +129,10 @@ export function connectRemote(
       const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
       direct = pc;
       pc.onconnectionstatechange = () => {
-        if (pc === direct && ["failed", "disconnected", "closed"].includes(pc.connectionState)) fallback();
+        if (pc !== direct) return;
+        if (pc.connectionState === "disconnected") checkPlayback();
+        if (pc.connectionState === "connected" && video.readyState >= 3) recovered();
+        if (pc.connectionState === "failed" || pc.connectionState === "closed") fallback();
       };
       pc.onicecandidate = ({ candidate }) => {
         if (pc === direct && candidate) void control(JSON.stringify({
@@ -207,8 +142,11 @@ export function connectRemote(
       pc.ontrack = ({ track }) => {
         if (pc !== direct || track.kind !== "video") return;
         video.muted = true;
+        video.onwaiting = checkPlayback;
         video.onplaying = () => {
-          if (pc !== direct || stopped || streaming) return;
+          if (pc !== direct || stopped) return;
+          recovered();
+          if (streaming) return;
           streaming = true;
           onVideo?.(true);
           firstFrame();
@@ -242,51 +180,20 @@ export function connectRemote(
   }
   async function show(data: Uint8Array<ArrayBuffer>) {
     if (stopped) return;
-    if (data[0] === 112 && data.byteLength <= 8192 && busy(app.state)) {
-      const message = new TextDecoder().decode(data);
-      if (!message.startsWith("panel:")) return;
-      const panel = readPanel(message.slice(6));
-      if (!panel || (app.panel && panel.revision < app.panel.revision)) return;
-      if (!app.panel) {
-        closeVideo();
-        canvas.width = 0;
-      }
-      last = Date.now();
-      appStatus("active", panel);
-      return;
-    }
     if (data[0] === 123) return signal(data);
     if (data.byteLength < 20) {
       const command = new TextDecoder().decode(data);
-      if (onApp && command === "app:paired" && (!last || app.only)) {
-        if (!last) {
-          closeVideo();
-          app = { state: "view", only: true };
-          onApp(app);
-        }
-        firstFrame();
-        return;
-      }
-      if (onApp && last) {
-        if (command === "app:view" && (app.state === "checking" || app.state === "legacy")) appStatus("view");
-        if (command === "app:denied" && app.state === "asked") appStatus("denied");
-        if (command === "app:off" && busy(app.state)) {
-          if (app.state === "active") return end();
-          appStatus("off");
-        }
-      }
-      if (onFocus && last && focus !== "off" && focus !== "denied") {
-        if (command === "focus:view" && (focus === "checking" || focus === "legacy")) status("view");
-        if (command === "focus:active" && focus === "asked") status("active");
-        if (command === "focus:denied") status("denied");
-        if (command === "focus:off") status("off");
-      }
+      // A legacy 3.5 app-only connection never produces screen frames.
+      if (command === "app:paired" && !last) return end("Update Screen on the sharing phone, tap Connect screen and pair with the new code.");
       if (command === "stop") end();
       if (command === "fallback") closeVideo();
-      if (command === "live" && last) last = Date.now();
+      if (command === "live") {
+        if (last) last = Date.now();
+        else if (!approved) { approved = true; onWaitingForScreen?.(); }
+      }
       return;
     }
-    if (app.only || app.panel || data[0] !== 255 || data[1] !== 216) return;
+    if (data[0] !== 255 || data[1] !== 216) return;
     const seq = ++streamNumber;
     const image = await createImageBitmap(new Blob([data], { type: "image/jpeg" }));
     try {
@@ -342,25 +249,15 @@ export function connectRemote(
     };
     timer = setInterval(() => {
       if (stopped) return;
-      if (!last && Date.now() - started > 100000) return end("Connection timed out. Check that the phone is set to Another device and start again.");
+      if (!last && Date.now() - started > 100000) return end(approved
+        ? "No screen appeared. Choose the app you want to share, then switch to it after approval."
+        : "Connection timed out. Tap Connect screen on the phone and try the new code.");
       if (last && Date.now() - last > 16000) return end("The phone disconnected.");
-      if (last && onApp) {
-        if (busy(app.state) && Date.now() - last > 8000) return end("Phone disconnected. App control ended.");
-        if (app.state === "asked" && Date.now() - askedAt > 48000) return end("App request timed out. Pair again.");
-        if (app.state === "checking" && ++appChecks > 3) appStatus("legacy");
-        if (app.state === "checking" || (tick % 2 === 0 && busy(app.state))) void control("app:hello");
-      }
-      if (last && onFocus && !app.only && !busy(app.state)) {
-        if (Date.now() - last > 8000) preview.stop();
-        if (focus === "checking" && ++checks > 3) status("legacy");
-        if (focus === "checking" || (tick % 2 === 0 && (focus === "active" || focus === "asked")))
-          void control("focus:hello");
-      }
       if (++tick % 7 === 0) emit("heartbeat", {});
       if (link) void control("ready");
       else if (joined) knock();
     }, 2000);
   }
   void connect().catch(() => end("Couldn’t open the remote connection. Try again."));
-  return { stop, preview, fresh: () => !stopped && !!last && Date.now() - last < 6000 };
+  return { stop, fresh: () => !stopped && !!last && Date.now() - last < 6000 };
 }

@@ -14,26 +14,14 @@ import android.widget.*;
 public final class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private LinearLayout body;
-    private TextView title, info, code, note;
+    private TextView title, info, code, note, countdown;
     private ImageView pairingQr;
-    private Button action, copy, approve, voiceAction, locale, discover, updates;
+    private Button action, copy, approve, voiceAction, discover, more;
     private boolean resumed, checking;
     private AlertDialog updateDialog;
-    private AlertDialog controlDialog;
-    private RemoteBridge asking;
-    private RemoteBridge privateLink;
-    private boolean askingForApp;
-    private ScrollView page;
-    private AppPanel panel;
-    private Button appOnly;
-    private Button stopControl;
-    private FocusPreview focusPreview;
     private long installed;
     private String version;
-    private RadioGroup modes;
-    private String selected = "voice", language = "Hindi";
-    private final String[] labels = {"Voice assistant", "Another device", "Chrome on this phone"};
-    private final String[] values = {"voice", "remote", "local"};
+    private String selected = "remote", language = "Hindi";
     private boolean waiting;
     private long startingUntil;
     private int dp(int units) { return Math.round(units * getResources().getDisplayMetrics().density); }
@@ -73,12 +61,12 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         if (state != null) {
-            selected = state.getString("mode","voice");
+            selected = state.getString("mode","remote");
             language = state.getString("language","Hindi");
             waiting = state.getBoolean("waiting");
         }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        page = new ScrollView(this);
+        ScrollView page = new ScrollView(this);
         page.setBackgroundColor(0xff101725);
         page.setFillViewport(true);
         body = new LinearLayout(this);
@@ -86,35 +74,28 @@ public final class MainActivity extends Activity {
         body.setGravity(Gravity.CENTER_VERTICAL);
         body.setPadding(dp(28), dp(60), dp(28), dp(52));
         page.addView(body);
+        LinearLayout heading = new LinearLayout(this);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        body.addView(heading, -1, -2);
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.orb);
-        body.addView(logo, dp(54), dp(54));
-        text(17, true, 0xff94c7ff, 18).setText(getTitle());
-        title = text(27, true, Color.WHITE, 12);
-        modes = new RadioGroup(this);
-        body.addView(modes);
-        for (int i=0; i<values.length; i++) {
-            RadioButton option = new RadioButton(this);
-            option.setText(labels[i]);
-            option.setId(i+100);
-            option.setTextSize(16);
-            option.setMinHeight(dp(46));
-            option.setTextColor(Color.WHITE);
-            option.setButtonTintList(android.content.res.ColorStateList.valueOf(0xff88bcff));
-            modes.addView(option);
-            if (selected.equals(values[i])) modes.check(i+100);
-        }
-        modes.setOnCheckedChangeListener((group, id) -> {
-            if (id >= 100 && id < 103) selected = values[id-100];
-        });
-        locale = extra("");
-        locale.setOnClickListener(v -> {
-            String[] options = {"Hindi", "English", "Urdu"};
-            new AlertDialog.Builder(this).setTitle("Spoken language").setItems(options, (d, index) -> {
-                language = options[index];
-                locale.setText("Language · " + language);
-            }).show();
-        });
+        heading.addView(logo, dp(42), dp(42));
+        TextView brand = new TextView(this);
+        brand.setText(getTitle());
+        brand.setTextSize(16);
+        brand.setTypeface(Typeface.DEFAULT_BOLD);
+        brand.setTextColor(0xffc7deff);
+        brand.setPadding(dp(12), 0, 0, 0);
+        heading.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
+        more = new Button(this, null, android.R.attr.borderlessButtonStyle);
+        more.setText("⋮");
+        more.setTextSize(24);
+        more.setTextColor(0xffc7deff);
+        more.setPadding(0, 0, 0, 0);
+        more.setContentDescription("More options");
+        more.setOnClickListener(v -> showMore());
+        heading.addView(more, dp(48), dp(48));
+        title = text(27, true, Color.WHITE, 28);
         info = text(16, false, 0xffd6deed, 16);
         pairingQr = new ImageView(this);
         pairingQr.setContentDescription("Screen pairing QR. The same code is below.");
@@ -125,9 +106,12 @@ public final class MainActivity extends Activity {
         body.addView(pairingQr, qrLayout);
         code = text(32, true, 0xffaadcff, 18);
         code.setLetterSpacing(.07f);
+        countdown = text(14, true, 0xff92e9cc, 6);
+        countdown.setGravity(Gravity.CENTER);
+        countdown.setVisibility(View.GONE);
         copy = extra("Copy code");
         copy.setOnClickListener(v -> {
-            ScreenChannel session = channel();
+            ScreenChannel session = ScreenService.active;
             String pin = session == null ? null : session.code();
             if (pin == null) return;
             ClipData item = ClipData.newPlainText(getTitle() + " pairing", pin);
@@ -148,15 +132,15 @@ public final class MainActivity extends Activity {
             catch (ActivityNotFoundException e) { Toast.makeText(this, "Enter this code on the other device instead.",Toast.LENGTH_LONG).show(); }
         });
         approve = extra("Numbers match · Allow viewer");
+        approve.setFilterTouchesWhenObscured(true);
         approve.setOnClickListener(v -> {
-            ScreenChannel s = channel();
-            if (s == null || s.match() == null || !s.remote()) return;
-            boolean only = s == privateLink;
-            AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Connect to " + s.match() + "?")
-                .setMessage(only ? "Check these digits with the person you trust. They can request app control next. No screen video is shared."
-                    : "Confirm this number with the person you trust. They can see the selected screen and may record it. Stop at any time from the notification.")
+            ScreenChannel s = ScreenService.active;
+            if (s == null || s.match() == null || !s.remote() || s.isPaired() || s.expired()) return;
+            AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Share with " + s.match() + "?")
+                .setMessage("Confirm this number with the person you trust. They can see the selected screen and may record it. Stop at any time from the notification.")
                 .setPositiveButton("Allow", (d,which) -> {
-                    if (resumed && channel() == s && !getSystemService(KeyguardManager.class).isKeyguardLocked()) s.approve();
+                    if (resumed && ScreenService.active == s && !getSystemService(KeyguardManager.class).isKeyguardLocked())
+                        s.approve();
                 })
                 .setNegativeButton("Cancel", null).show();
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setFilterTouchesWhenObscured(true);
@@ -172,20 +156,6 @@ public final class MainActivity extends Activity {
                 catch (ActivityNotFoundException e) { Toast.makeText(this,"Open Muzamil Mir’s AI in Chrome, tap Live and enter this code.",Toast.LENGTH_LONG).show(); }
             }
         });
-        stopControl = extra("Stop control · Keep sharing");
-        stopControl.setVisibility(View.GONE);
-        stopControl.setOnClickListener(v -> {
-            ScreenChannel current = ScreenService.active;
-            if (current instanceof RemoteBridge) ((RemoteBridge)current).focus.stop();
-        });
-        appOnly = extra("Connect app only");
-        appOnly.setOnClickListener(v -> {
-            if (!resumed || channel() != null || waiting || !selected.equals("remote")) return;
-            ScreenService.message = "";
-            privateLink = new RemoteBridge(() -> {}, () -> {}, () -> {}, true);
-            privateLink.start();
-            refreshNow();
-        });
         action = new Button(this);
         action.setAllCaps(false);
         action.setTextSize(17);
@@ -194,61 +164,64 @@ public final class MainActivity extends Activity {
         params.topMargin = dp(26);
         action.setMinHeight(dp(56));
         body.addView(action, params);
-        focusPreview = new FocusPreview(this);
-        LinearLayout.LayoutParams previewSize = new LinearLayout.LayoutParams(-1, dp(280));
-        previewSize.topMargin = dp(18);
-        body.addView(focusPreview, previewSize);
         note = text(14, false, 0xffb5c4d9, 18);
         try {
             android.content.pm.PackageInfo app = getPackageManager().getPackageInfo(getPackageName(), 0);
             installed = app.getLongVersionCode();
             version = app.versionName;
         } catch (PackageManager.NameNotFoundException impossible) { throw new IllegalStateException(impossible); }
-        updates = extra("Version " + version + " · Check for updates");
-        updates.setOnClickListener(v -> checkUpdates(true));
         action.setOnClickListener(v -> {
-            if (channel() != null) {
-                disconnect();
-            } else if (!waiting) {
-                waiting = true;
-                action.setEnabled(false);
-                ScreenService.message = "";
-                java.util.List<String> permissions = new java.util.ArrayList<>();
-                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                        != PackageManager.PERMISSION_GRANTED) permissions.add(Manifest.permission.POST_NOTIFICATIONS);
-                if (selected.equals("voice") && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
-                    permissions.add(Manifest.permission.RECORD_AUDIO);
-                if (!permissions.isEmpty()) requestPermissions(permissions.toArray(new String[0]),10);
-                else chooseScreen();
-            }
+            ScreenChannel current = ScreenService.active;
+            if (current != null) {
+                if (current instanceof RemoteBridge) current.close();
+                stopService(new Intent(this, ScreenService.class));
+            } else startSharing("remote");
         });
-        FrameLayout root = new FrameLayout(this);
-        root.addView(page);
-        panel = new AppPanel(this, this::disconnect);
-        root.addView(panel);
-        setContentView(root);
+        setContentView(page);
     }
 
-    private ScreenChannel channel() { return privateLink != null ? privateLink : ScreenService.active; }
-
-    private void refreshNow() {
-        handler.removeCallbacks(refresh);
-        if (resumed) refresh.run();
+    private void showMore() {
+        if (!idle()) return;
+        PopupMenu menu = new PopupMenu(this, more);
+        menu.getMenu().add(0, 1, 0, "Voice assistant");
+        menu.getMenu().add(0, 2, 1, "Chrome on this phone");
+        menu.getMenu().add(0, 3, 2, "Check for updates · " + version).setEnabled(!checking);
+        menu.setOnMenuItemClickListener(item -> {
+            if (item.getItemId() == 1) {
+                String[] options = {"Hindi", "English", "Urdu"};
+                new AlertDialog.Builder(this).setTitle("Voice assistant")
+                    .setMessage("Each question sends a screen image and your words to Groq. Android speech services may process your audio online.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Choose language", (dialog, which) ->
+                        new AlertDialog.Builder(this).setTitle("Spoken language").setItems(options, (d, index) -> {
+                            language = options[index];
+                            startSharing("voice");
+                        }).show()).show();
+            } else if (item.getItemId() == 2) startSharing("local");
+            else checkUpdates(true);
+            return true;
+        });
+        menu.show();
     }
 
-    private void disconnect() {
-        ScreenChannel current = channel();
-        if (current instanceof RemoteBridge) current.close();
-        if (privateLink != null) privateLink = null;
-        else if (current != null) stopService(new Intent(this, ScreenService.class));
-        panel.bind(null);
-        page.setVisibility(View.VISIBLE);
-        refreshNow();
+    private void startSharing(String mode) {
+        if (!idle()) return;
+        selected = mode;
+        waiting = true;
+        action.setEnabled(false);
+        ScreenService.message = "";
+        java.util.List<String> permissions = new java.util.ArrayList<>();
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) permissions.add(Manifest.permission.POST_NOTIFICATIONS);
+        if (selected.equals("voice") && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+            permissions.add(Manifest.permission.RECORD_AUDIO);
+        if (!permissions.isEmpty()) requestPermissions(permissions.toArray(new String[0]),10);
+        else chooseScreen();
     }
 
     private boolean idle() {
         return resumed && !isFinishing() && !isDestroyed() && !waiting
-            && startingUntil <= SystemClock.elapsedRealtime() && channel() == null;
+            && startingUntil <= SystemClock.elapsedRealtime() && ScreenService.active == null;
     }
 
     private void checkUpdates(boolean manual) {
@@ -257,8 +230,7 @@ public final class MainActivity extends Activity {
         long age = System.currentTimeMillis() - prefs.getLong("checked", 0);
         if (!manual && age >= 0 && age < 21600000L) return;
         checking = true;
-        updates.setEnabled(false);
-        if (manual) updates.setText("Checking for updates…");
+        if (manual) Toast.makeText(this, "Checking for updates…", Toast.LENGTH_SHORT).show();
         new Thread(() -> {
             try {
                 ScreenRelease release = ScreenRelease.latest();
@@ -272,8 +244,6 @@ public final class MainActivity extends Activity {
     private void checked(ScreenRelease release, boolean manual) {
         checking = false;
         if (isDestroyed() || isFinishing()) return;
-        updates.setEnabled(true);
-        updates.setText("Version " + version + " · Check for updates");
         if (!idle()) return;
         if (release == null) {
             if (manual) Toast.makeText(this, "Couldn’t check for updates. Try again when online.", Toast.LENGTH_LONG).show();
@@ -351,68 +321,26 @@ public final class MainActivity extends Activity {
         pairingQr.setVisibility(View.VISIBLE);
     }
 
-    private void answer(RemoteBridge remote, boolean app, boolean allow) {
-        if (remote != channel()) return;
-        boolean present = resumed && remote.present() && !getSystemService(KeyguardManager.class).isKeyguardLocked();
-        if (app) remote.app.decide(allow && present, RemoteBridge.nowMs());
-        else remote.focus.decide(allow && present, RemoteBridge.nowMs());
-        handler.post(this::refreshNow);
-    }
-
-    private SharedFocus.State showControl(ScreenChannel session) {
-        RemoteBridge remote = session instanceof RemoteBridge ? (RemoteBridge)session : null;
-        SharedFocus.State state = remote == null ? SharedFocus.State.VIEW : remote.focus.state();
-        boolean app = remote != null && remote.app.state() == AppSession.State.ASKED;
-        boolean asked = app || state == SharedFocus.State.ASKED;
-        if (controlDialog != null && (!asked || asking != remote || askingForApp != app)) {
-            controlDialog.dismiss();
-            controlDialog = null;
-            asking = null;
-        }
-        if (asked && resumed && controlDialog == null && remote.present()) {
-            asking = remote;
-            askingForApp = app;
-            controlDialog = new AlertDialog.Builder(this)
-                .setTitle(app ? "Allow app control?" : "Allow shared preview control?")
-                .setMessage(app ? "Viewer " + remote.match() + " can use the Screen panel’s buttons, scroll, change text size and add or check steps. "
-                    + "Screen video will be off. Other apps stay private. Stop or leave Screen to disconnect and clear the steps."
-                    : "Viewer " + remote.match() + " can zoom and point on the shared image for this session. "
-                    + "The last marked image will appear here. They cannot operate your other apps. "
-                    + "Stop control here or from the notification.")
-                .setNegativeButton("Deny", (d, which) -> answer(remote, app, false))
-                .setPositiveButton("Allow this session", (d, which) -> answer(remote, app, true))
-                .setOnCancelListener(d -> answer(remote, app, false)).create();
-            controlDialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-            controlDialog.show();
-            controlDialog.getButton(AlertDialog.BUTTON_POSITIVE).setFilterTouchesWhenObscured(true);
-        }
-        boolean granted = state == SharedFocus.State.ACTIVE;
-        stopControl.setVisibility(granted ? View.VISIBLE : View.GONE);
-        focusPreview.show(granted ? remote.focus.mark() : null);
-        return state;
-    }
-
     private String previous;
     private final Runnable refresh = new Runnable() {
         public void run() {
-            if (privateLink != null && (privateLink.expired() || getSystemService(KeyguardManager.class).isKeyguardLocked())) {
-                privateLink.close();
-                privateLink = null;
-                ScreenService.message = "Session ended. Connect again with a new code.";
-            }
-            ScreenChannel session = channel();
-            boolean only = privateLink != null;
-            RemoteBridge remote = session instanceof RemoteBridge ? (RemoteBridge)session : null;
-            panel.bind(remote);
-            page.setVisibility(panel.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+            ScreenChannel session = ScreenService.active;
             boolean active = session != null;
             boolean starting = !active && startingUntil > SystemClock.elapsedRealtime();
             if (active) startingUntil = 0;
             String pin = active ? session.code() : null;
             String check = active && !session.isPaired() ? session.match() : null;
-            boolean voice = active && !only && "voice".equals(ScreenService.mode);
-            SharedFocus.State control = showControl(session);
-            String state = active + "/" + pin + "/" + starting + "/" + waiting + ScreenService.message + selected + check + ScreenService.voiceInfo + ScreenService.speaking + control + (remote == null ? "" : remote.app.state());
+            boolean voice = active && "voice".equals(ScreenService.mode);
+            // Update the clock independently so the QR bitmap is not recreated every second.
+            if (session instanceof RemoteBridge && (pin != null || session.isPaired())) {
+                long seconds = ((RemoteBridge)session).secondsLeft();
+                String status = ((RemoteBridge)session).liveVideo() ? "Live video · P2P" : "Preview";
+                countdown.setText((session.isPaired() ? status + " · Ends in " : "Pairing expires in ")
+                    + String.format(java.util.Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60));
+                countdown.setTextColor(seconds <= 20 ? 0xffffc588 : 0xff92e9cc);
+                countdown.setVisibility(View.VISIBLE);
+            } else countdown.setVisibility(View.GONE);
+            String state = active + "/" + pin + "/" + starting + "/" + waiting + ScreenService.message + selected + check + ScreenService.voiceInfo + ScreenService.speaking;
             if (!state.equals(previous)) {
                 previous = state;
                 code.setVisibility(pin != null || check != null ? View.VISIBLE : View.GONE);
@@ -421,53 +349,40 @@ public final class MainActivity extends Activity {
                 boolean waitingForViewer = pin != null && check == null && session.remote();
                 showPairingQr(waitingForViewer ? pin : null);
                 code.setGravity(waitingForViewer ? Gravity.CENTER : Gravity.START);
-                discover.setVisibility(waitingForViewer && !only ? View.VISIBLE : View.GONE);
-                appOnly.setVisibility(!active && !starting && !waiting && selected.equals("remote") ? View.VISIBLE : View.GONE);
+                discover.setVisibility(waitingForViewer ? View.VISIBLE : View.GONE);
                 approve.setVisibility(check != null ? View.VISIBLE : View.GONE);
                 voiceAction.setVisibility(voice ? View.VISIBLE : View.GONE);
                 voiceAction.setText(pin != null ? "Enable in Chrome" : ScreenService.speaking ? "Pause voice" : "Ask by voice");
-                modes.setVisibility(active ? View.GONE : View.VISIBLE);
-                updates.setVisibility(active || starting || waiting ? View.GONE : View.VISIBLE);
-                locale.setVisibility(!active && selected.equals("voice") ? View.VISIBLE : View.GONE);
-                locale.setText("Language · " + language);
+                more.setVisibility(active || starting || waiting ? View.GONE : View.VISIBLE);
                 if (!active) {
-                    title.setText("How can I help?");
-                    info.setText(selected.equals("voice") ? "Ask from the notification while using other apps. Each question sends one screen image and the transcript to Groq. Android speech services may process your audio online."
-                      : selected.equals("remote") ? "Connect app only for shared steps and controls without screen video. Choose screen to share video instead. The viewer may see your IP and save what you show."
-                      : "Show the screen in Chrome on this phone. Use split screen with the selected app.");
+                    title.setText("Share your screen");
+                    info.setText("Show one app or your screen on a laptop or another phone. Choose what to share, then return here for your QR and code.");
                     note.setText(ScreenService.message.isEmpty()
-                        ? "Hide private messages, passwords and codes. You can stop here or from the notification at any time."
+                        ? "View only. Approve someone you trust. They may see your IP and save what you share."
                         : ScreenService.message);
                 } else if (check != null) {
                     title.setText("Check the number");
                     info.setText("Confirm this 6-digit number on the viewer’s screen. If it differs or you don’t know them, stop sharing.");
                     note.setText("No screen image is sent until you approve.");
-                } else if (only) {
-                    title.setText(session.isPaired() ? "Connected · " + session.match() : pin == null ? "Connecting…" : "App only");
-                    info.setText(!session.isPaired() ? "On the other device, open Live → Android screen → Another device. Scan this QR or enter the code."
-                        : privateLink.app.busy() || privateLink.app.state() == AppSession.State.VIEW ? "Video is off. The viewer can request control of the Screen panel."
-                        : "App control was not granted. Disconnect and use a new code to try again.");
-                    note.setText("Stay in Screen. Leaving this app ends the connection.");
                 } else if (voice) {
                     title.setText(pin == null ? "Voice assistant" : "Enable voice");
                     info.setText(pin == null ? ScreenService.voiceInfo : "Tap Enable in Chrome. Sign in and confirm on this phone. You can then leave Chrome in Recents.");
                     note.setText("Ask from the notification. Voice pauses after silence, three answers or one minute. Tap Ask again to resume.");
                 } else if (session.remote()) {
                     title.setText(session.isPaired() ? "Sharing with " + session.match() : pin == null ? "Connecting…" : "Connect a viewer");
-                    info.setText(control == SharedFocus.State.ACTIVE ? "Preview control is on. The viewer can zoom and mark a shared image. Return here to see their last point."
-                        : session.isPaired() ? "View only. Return here to review requests for pointing or app control."
-                        : "On the other device, open Live → Android screen → Another device. Tap Scan QR or enter the 8 digits.");
-                    note.setText(session.isPaired() ? "Sharing stops on lock, disconnect or after 10 minutes." : "Only show the QR or code to your intended viewer. Both expire after 2 minutes.");
+                    info.setText(session.isPaired() ? "Switch to the app you chose. This pairing screen is hidden from the viewer. You can stop sharing from the notification."
+                        : "On the other phone or laptop, open Connect another device on the website. Scan this QR or enter the 8 digits.");
+                    note.setText(session.isPaired() ? "Sharing ends when you lock your phone, disconnect or reach the time limit." : "Only show the QR or code to the person you want to connect.");
                 } else if (pin != null) {
                     title.setText("Connect this phone");
-                    info.setText("Open Muzamil Mir’s AI in Chrome. Tap Live → Android screen and enter this code within 2 minutes. Only enter it on muzamil-chat.vercel.app.");
+                    info.setText("Open Muzamil Mir’s AI in Chrome. Tap Live → This phone and enter this code within 2 minutes. Only enter it on muzamil-chat.vercel.app.");
                     note.setText("Waiting for Chrome. No preview is sent before pairing. Keep this app open in the background.");
                 } else {
                     title.setText("Sharing with Chrome");
                     info.setText("Use Live in Muzamil Mir’s AI. For continuous guidance, open Chrome and the app you selected in split screen.");
                     note.setText("Sharing stops when you lock your phone, after 1 minute disconnected or after 10 minutes in total.");
                 }
-                action.setText(only ? "Disconnect" : active ? "Stop sharing" : starting ? "Starting…" : "Choose screen");
+                action.setText(active ? "Stop sharing" : starting || waiting ? "Starting…" : "Connect screen");
                 action.setEnabled(active || (!waiting && !starting));
                 GradientDrawable bg = new GradientDrawable();
                 bg.setColor(active ? 0xffb83248 : 0xff315ad4);
@@ -485,19 +400,10 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onPause() {
         resumed = false;
-        ScreenChannel current = channel();
-        if (privateLink != null || (current instanceof RemoteBridge && ((RemoteBridge)current).app.active())) disconnect();
         handler.removeCallbacks(refresh);
-        focusPreview.show(null);
-        if (controlDialog != null) {
-            controlDialog.dismiss();
-            controlDialog = null;
-            asking = null;
-        }
         super.onPause();
     }
     @Override protected void onDestroy() {
-        if (controlDialog != null) controlDialog.dismiss();
         if (updateDialog != null) updateDialog.dismiss();
         super.onDestroy();
     }

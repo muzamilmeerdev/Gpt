@@ -11,7 +11,7 @@ function send(command: Command, key: string, signal: AbortSignal) {
   });
 }
 
-export type PhoneSession = { stop: () => void; fresh: () => boolean; preview?: import("./remote-screen").PreviewControls };
+export type PhoneSession = { stop: () => void; fresh: () => boolean };
 
 export async function enablePhoneVoice(code: string, signal: AbortSignal) {
   const request = await fetch("/api/live/link", {

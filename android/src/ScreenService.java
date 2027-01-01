@@ -15,7 +15,6 @@ import java.nio.ByteBuffer;
 public final class ScreenService extends Service {
     static final String STOP = "app.zilmivo.screen.STOP";
     static final String ASK = "app.zilmivo.screen.ASK";
-    private static final String STOP_CONTROL = "app.zilmivo.screen.STOP_CONTROL";
     static volatile ScreenChannel active;
     static volatile String mode = "local", voiceInfo = "";
     static volatile boolean speaking;
@@ -60,40 +59,7 @@ public final class ScreenService extends Service {
                 new Intent(this, ScreenService.class).setAction(ASK), PendingIntent.FLAG_IMMUTABLE);
             builder.addAction(new Notification.Action.Builder(null, voice.active() ? "Pause voice" : "Ask", ask).build());
         }
-        if (bridge instanceof RemoteBridge) {
-            SharedFocus.State state = ((RemoteBridge)bridge).focus.state();
-            if (state == SharedFocus.State.ASKED || state == SharedFocus.State.ACTIVE) {
-                PendingIntent stopControl = PendingIntent.getService(this, 3,
-                    new Intent(this, ScreenService.class).setAction(STOP_CONTROL), PendingIntent.FLAG_IMMUTABLE);
-                builder.addAction(new Notification.Action.Builder(null,
-                    state == SharedFocus.State.ASKED ? "Deny" : "Stop control", stopControl).build());
-            }
-        }
         return builder.addAction(new Notification.Action.Builder(null, "Stop sharing", stop).build()).build();
-    }
-
-    private void focusStatus() {
-        if (!(bridge instanceof RemoteBridge) || !bridge.isPaired()) return;
-        SharedFocus focus = ((RemoteBridge)bridge).focus;
-        String text = "Sharing your screen · View only";
-        AppSession app = ((RemoteBridge)bridge).app;
-        if (app.active()) {
-            text = "Viewer " + bridge.match() + " can control the Screen panel. Video is off.";
-            try {
-                if (display != null) display.setSurface(null);
-                if (video != null) { video.close(); video = null; }
-            } catch (RuntimeException e) { endSharing(); return; }
-        } else if (app.state() == AppSession.State.ASKED) {
-            text = "Viewer " + bridge.match() + " requests control of the Screen panel. Tap to review.";
-        } else if (focus.state() == SharedFocus.State.ASKED) {
-            text = "Viewer " + bridge.match() + " requests preview control. Tap to review.";
-        } else if (focus.state() == SharedFocus.State.ACTIVE) {
-            SharedFocus.Mark mark = focus.mark();
-            text = mark == null ? "Shared preview control is on. Tap to manage."
-                : "Viewer marked the " + (mark.y < 334 ? "top" : mark.y < 667 ? "middle" : "bottom")
-                  + (mark.x < 334 ? " left" : mark.x < 667 ? " center" : " right") + ". Tap to see.";
-        }
-        getSystemService(NotificationManager.class).notify(71, notification(text));
     }
 
     void voiceStatus(String status) {
@@ -104,11 +70,6 @@ public final class ScreenService extends Service {
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {
         if (intent == null || STOP.equals(intent.getAction())) { endSharing(); return START_NOT_STICKY; }
-        if (STOP_CONTROL.equals(intent.getAction())) {
-            if (bridge instanceof RemoteBridge) ((RemoteBridge)bridge).focus.stop();
-            else if (bridge == null) stopSelf();
-            return START_NOT_STICKY;
-        }
         if (ASK.equals(intent.getAction())) {
             if (voice != null) voice.toggle();
             else if (bridge == null) stopSelf();
@@ -136,9 +97,9 @@ public final class ScreenService extends Service {
             Runnable paired = () -> main.post(this::beginPreview);
             if ("remote".equals(mode)) {
                 RemoteBridge online = new RemoteBridge(paired, () -> main.post(() -> {
-                    if (bridge != null && !bridge.isPaired()) message = "Connection ended. Check the network or try a new code.";
+                    message = "Sharing ended. Tap Connect screen to get a new code.";
                     stopSelf();
-                }), () -> main.post(this::focusStatus));
+                }));
                 bridge = online;
                 online.start();
             } else {
@@ -150,7 +111,7 @@ public final class ScreenService extends Service {
             main.post(new Runnable() {
                 public void run() {
                     if (bridge == null || bridge.expired() || getSystemService(KeyguardManager.class).isKeyguardLocked()) {
-                        stopSelf();
+                        endSharing();
                     } else main.postDelayed(this, 1000);
                 }
             });
@@ -185,7 +146,7 @@ public final class ScreenService extends Service {
             configure(size.x, size.y);
             if (voice != null) voiceStatus("Open another app and tap Ask here to speak.");
             else getSystemService(NotificationManager.class).notify(71,
-                notification(bridge.remote() ? "Sharing your screen with another device" : "Sharing with Chrome on this phone"));
+                notification(bridge.remote() ? "Sharing with viewer " + bridge.match() + " · View only" : "Sharing with Chrome on this phone"));
         } catch (RuntimeException error) {
             message = "Couldn’t read that screen. Start a new session and choose another app.";
             stopSelf();
@@ -206,7 +167,6 @@ public final class ScreenService extends Service {
     }
 
     private void configure(int width, int height) {
-        if (bridge instanceof RemoteBridge && ((RemoteBridge)bridge).app.active()) return;
         double scale = Math.min(1, (bridge.remote() ? 1120.0 : 1440.0) / Math.max(width, height));
         int w = Math.max(2, (int)(width * scale) & ~1);
         int h = Math.max(2, (int)(height * scale) & ~1);
@@ -248,7 +208,6 @@ public final class ScreenService extends Service {
         try (Image ignored = image) {
             ScreenChannel target = active;
             if (target == null || target != bridge || !target.isPaired()) return;
-            if (target instanceof RemoteBridge && ((RemoteBridge)target).app.active()) return;
             Image.Plane plane = image.getPlanes()[0];
             int w = image.getWidth(), h = image.getHeight(), stride = plane.getRowStride();
             ByteBuffer pixels = plane.getBuffer();

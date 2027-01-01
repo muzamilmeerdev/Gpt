@@ -139,7 +139,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
   const [attachments, setAttachments] = useState<UploadedAttachment[]>([]);
   const [uploading, setUploading] = useState(false);
   const [voiceActive, setVoiceActive] = useState(false);
-  const [liveOpen, setLiveOpen] = useState(false);
+  const [liveOpen, setLiveOpen] = useState<false | "guide" | "connect">(false);
   const [voiceLink, setVoiceLink] = useState("");
   const [deviceLink, setDeviceLink] = useState<ScreenDevice | null>(null);
   const [speaking, setSpeaking] = useState(false);
@@ -168,12 +168,13 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
       const url = new URL(window.location.href);
       const voice = /^#screen-voice-(\d{8})$/.exec(url.hash);
       const device = parseDeviceLink(url.hash);
-      if (!voice && !device) return;
+      const connect = url.hash === "#connect";
+      if (!voice && !device && !connect) return;
       url.hash = "";
       window.history.replaceState(window.history.state, "", url);
       setVoiceLink(voice?.[1] ?? "");
       setDeviceLink(device);
-      setLiveOpen(true);
+      setLiveOpen(connect ? "connect" : "guide");
     }
     window.addEventListener("hashchange", openPhoneLink);
     fetch("/api/auth/me")
@@ -868,6 +869,10 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
             if (searchOpen && searchQuery) { setSearchQuery(""); void loadChats(); }
             setSearchOpen(!searchOpen);
           }}><Icon name="search" size={18} /><span>Search chats</span></button>
+          <button aria-haspopup="dialog" onClick={() => {
+            if (window.matchMedia("(max-width: 900px)").matches) setSidebarOpen(false);
+            setLiveOpen("connect");
+          }}><ScreenIcon /><span>Connect another device</span></button>
           <button onClick={() => void discardDraft().then((ok) => { if (ok) { setShowArchived((value) => !value); setSearchQuery(""); } })}><Icon name="folder" size={18} /><span>{showArchived ? "All chats" : "Archived chats"}</span></button>
           <button onClick={() => void startNewChat(true).catch((error) => setSettingsError(error.message))}><Icon name="temporary" size={18} /><span>Temporary chat</span></button>
         </nav>
@@ -1059,7 +1064,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
                   aria-label={`Live — Share screen with ${screenName}`} aria-haspopup="dialog" disabled={uploading || loading || voiceActive}
                   onClick={() => {
                     if (speaking) { window.speechSynthesis.cancel(); setSpeaking(false); }
-                    setLiveOpen(true);
+                    setLiveOpen("guide");
                   }}>
                   <ScreenIcon /><span>Live</span>
                 </button>}
@@ -1089,7 +1094,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
         </div>
         <p className="disclaimer">{active?.temporary ? "Temporary chats aren’t saved. Usage may still be recorded." : `${appName} can make mistakes. Check important info.`}</p>
       </section>
-      {liveOpen && <LiveGuide key={deviceLink?.pin || voiceLink || "live"} deviceLink={deviceLink} voiceLink={voiceLink}
+      {liveOpen && <LiveGuide key={deviceLink?.pin || voiceLink || liveOpen} connectOnly={liveOpen === "connect"} deviceLink={deviceLink} voiceLink={voiceLink}
         onDismiss={() => { setDeviceLink(null); setVoiceLink(""); setLiveOpen(false); void loadUsage(); }} />}
       {settingsOpen && (
         <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setSettingsOpen(false)}>
