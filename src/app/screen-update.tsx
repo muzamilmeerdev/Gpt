@@ -16,6 +16,8 @@ function shouldRemind(entry: Entry) {
     if (choice === "done" || Number(choice) > Date.now()) return false;
     // Both Download and Not now used to set the same "seen" flag.
     return entry === "pairing" || !!choice ||
+      !!localStorage.getItem("screen-update-3.7") ||
+      !!localStorage.getItem("screen-update-3.6") ||
       !!localStorage.getItem("screen-update-3.5") ||
       !!localStorage.getItem("screen-update-3.4") ||
       !!localStorage.getItem("screen-update-3.3") ||

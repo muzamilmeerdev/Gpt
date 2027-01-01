@@ -521,6 +521,10 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null, connec
               <button className="live-primary" onClick={onDismiss}>Done</button>
             </> : androidSetup ? <>
               <h3>{phoneMode === "remote" ? "Connect another device" : phoneMode === "voice" ? "Voice assistant" : "This phone"}</h3>
+              {phoneMode === "remote" && !scanning && !waitingForScreen && <ol className="pair-progress" aria-label="Connection steps">
+                <li aria-current={!comparison ? "step" : undefined}>Pair devices</li>
+                <li aria-current={comparison ? "step" : undefined}>{comparison && !comparison.digits ? "Confirm viewer" : "Match a number"}</li>
+              </ol>}
               {scanning ? <>
                 <p>Point the camera at the QR in <strong>{screenName}</strong> on the sharing phone. Scanning happens on this device.</p>
                 <button className="live-secondary" onClick={() => setScanning(false)}>Stop camera and enter code</button>
@@ -539,12 +543,19 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null, connec
                   ? <>Tell the phone owner to tap <b>{comparison.selected}</b> to share their screen.</>
                   : comparison.selected ? "Sending your choice…" : "Check that the session IDs match. Choose one number and tell the phone owner."}</p>
                 <small>Session ID <b dir="ltr">{comparison.number}</b></small>
-              </div> : comparison ? <div className="phone-check" role="status">
-                <span>Compare on both devices</span><strong>{comparison.number}</strong>
-                Ask the phone owner to check this number and tap Allow only if it matches.
-              </div> : <>
+              </div> : comparison ? <>
+                <div className="older-screen" role="status">
+                  <b>Older Screen app detected</b>
+                  <p>For three number buttons, stop sharing on the phone and open <b>⋮ → Check for updates</b>. Install Screen {screenVersion} and reconnect.</p>
+                  <a href={screenApk} download>Download Screen {screenVersion} for Android</a>
+                </div>
+                <div className="phone-check">
+                  <span>Continue with the older app</span><strong>{comparison.number}</strong>
+                  Only tap Allow on the phone if these six digits match.
+                </div>
+              </> : <>
                 {phoneMode === "remote" ? <>
-                  <p>On the Android phone, open {screenName} and tap <strong>Connect screen</strong>. Choose what to share and return to the app for your code.</p>
+                  <p>On the phone, tap <strong>Connect screen</strong> in {screenName} and choose what to share. Scan its QR or enter its code here.</p>
                   {!choosing && <>
                     <button className="live-primary" onClick={() => {
                       setError(""); setScanning(true); dialog.current?.scrollTo(0, 0);
@@ -566,7 +577,9 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null, connec
                   : <button className="live-primary" type="submit" disabled={pairCode.length !== 8}>{phoneMode === "voice" ? "Enable voice" : "Connect"}</button>}
               </form>}
               {error && <p className="live-error" role="alert">{error}</p>}
-              {!choosing && !scanning && <p className="phone-steps"><a href={screenApk} download>Download {screenName} {screenVersion}</a> on the sharing phone.</p>}
+              {!choosing && !scanning && <p className="phone-steps">{phoneMode === "remote"
+                ? <>Next, pick one of three numbers. The sharing phone needs <a href={screenApk} download>Screen {screenVersion}</a>.</>
+                : <><a href={screenApk} download>Download {screenName} {screenVersion}</a> on the sharing phone.</>}</p>}
               {phoneMode === "remote" && !choosing && !scanning &&
                 <DeviceList phone={null} dismiss={onDismiss} select={device => { setDeviceName(device.name); pairAndroid(device.pin); }} />}
               {choosing ? !comparison && <p role="status">Waiting for {screenName}…</p> :
