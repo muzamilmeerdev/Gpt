@@ -49,8 +49,10 @@ final class LocalBridge implements ScreenChannel {
     public void setFrame(byte[] jpeg) { if (isPaired() && !voice) frame = jpeg; }
     public boolean expired() {
         long now = System.nanoTime();
-        return closed || now - started >= 600_000_000_000L ||
-                (!(voice && paired) && now - lastContact >= (paired ? 60_000_000_000L : 120_000_000_000L));
+        if (closed) return true;
+        // Voice uses a separate, short-lived server grant and has no viewer heartbeat.
+        if (voice && paired) return now - started >= 600_000_000_000L;
+        return ScreenChannel.timedOut(paired, now - started, now - lastContact, 60);
     }
 
     void start() {
@@ -114,8 +116,8 @@ final class LocalBridge implements ScreenChannel {
                 grant = permission;
             }
             code = null;
-            paired = true;
             lastContact = System.nanoTime();
+            paired = true;
             try { reply(socket, "200 OK", (voice ? "OK" : token).getBytes(StandardCharsets.US_ASCII)); }
             catch (IOException e) { end(); return; }
             onPair.run();

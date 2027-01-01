@@ -3,6 +3,7 @@ package app.zilmivo.screen;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Loopback only. Never captures a real screen. */
@@ -24,6 +25,17 @@ public class BridgeTest {
         return call("POST", path, LocalBridge.ORIGIN, secret);
     }
     public static void main(String[] args) throws Exception {
+        long second = TimeUnit.SECONDS.toNanos(1);
+        for (int disconnect : new int[] {24, 60}) {
+            assert !ScreenChannel.timedOut(false, 120 * second - 1, 119 * second, disconnect);
+            assert ScreenChannel.timedOut(false, 120 * second, 0, disconnect);
+            for (long age : new long[] {600 * second, 601 * second, TimeUnit.DAYS.toNanos(1)}) {
+                assert !ScreenChannel.timedOut(true, age, 2 * second, disconnect);
+                assert !ScreenChannel.timedOut(true, age, disconnect * second - 1, disconnect);
+                assert ScreenChannel.timedOut(true, age, disconnect * second, disconnect);
+            }
+        }
+        System.out.println("PASS pairing expiry, active viewers after 10 minutes and 24 hours, and loss of contact");
         AtomicBoolean paired = new AtomicBoolean();
         AtomicBoolean stopped = new AtomicBoolean();
         try (LocalBridge b = new LocalBridge(() -> paired.set(true), () -> stopped.set(true))) {

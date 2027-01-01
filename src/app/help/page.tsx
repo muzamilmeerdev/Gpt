@@ -84,7 +84,8 @@ export default function Help() {
           <summary>How do I use Chrome on the same phone?</summary>
           <p>Choose <strong>⋮ → Chrome on this phone</strong> in the app. Copy your code into <strong>Live → This phone</strong> in Chrome. Allow local access. Keep both apps visible in split screen for Auto guide.</p>
         </details>
-        <p>Use <strong>Stop sharing</strong> in the Android app or notification. Locking the screen ends the session. All modes stop after ten minutes. Some protected screens appear blank.</p>
+        <p>Screen 3.7 removes the ten-minute limit for live viewing. Tap <strong>Stop sharing</strong> in the Android app or notification, lock the phone or choose <strong>Disconnect</strong> on the viewer. Sharing also ends if the connection is lost. Some protected screens appear blank.</p>
+        <p>Voice assistant sessions still end after ten minutes.</p>
       </section>
       <h2>Working with chats</h2>
       <details>

@@ -14,7 +14,7 @@ Install the signed APK on the Android 10+ phone that will share its screen. Star
 - **Connect screen**. On the phone, tap Connect screen and approve Android’s sharing prompt. On a laptop or another phone, sign in and open Connect another device in the sidebar or visit [the pairing screen](https://muzamil-chat.vercel.app/#connect). Scan the QR or enter the eight digits. Compare the six digits on both devices before approving the viewer on the phone. Switch to the app you chose. Live video uses P2P. If the direct connection fails, an encrypted preview travels through the relay. Only video is shared.
 - **Chrome on this phone**. Open ⋮ → Chrome on this phone. Copy the code into Live → This phone in Chrome. Allow local access if prompted. Use split screen for Auto guide.
 
-Stop sharing from the app or its notification. Locking the phone, revoking projection, leaving the session unpaired for two minutes or reaching ten minutes ends capture. The viewer can save what is visible. Avoid sharing sensitive content.
+Stop sharing from the app or its notification. Pairing expires after two minutes. In Screen 3.7 and later, connected viewers have no fixed time limit. Locking the phone, revoking projection, disconnecting or losing contact ends capture. The separate Voice assistant session still expires after ten minutes. The viewer can save what is visible. Avoid sharing sensitive content.
 
 ## Data flow
 

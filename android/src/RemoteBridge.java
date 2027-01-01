@@ -43,13 +43,12 @@ final class RemoteBridge implements ScreenChannel {
     public boolean remote() { return true; }
     public String match() { return number; }
     public boolean isPaired() { return approved && !closing && !closed; }
-    long secondsLeft() {
-        return Math.max(0, (approved ? 600L : 120L) - TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - start));
+    long pairingSecondsLeft() {
+        return Math.max(0, PAIRING_SECONDS - TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - start));
     }
     public boolean expired() {
         long now = System.nanoTime();
-        return closing || closed || secondsLeft() == 0 ||
-                (approved && now - lastContact > 24_000_000_000L);
+        return closing || closed || ScreenChannel.timedOut(approved, now - start, now - lastContact, 24);
     }
     public void setFrame(byte[] jpeg) { if (isPaired() && jpeg.length <= 172000) latest = jpeg; }
 

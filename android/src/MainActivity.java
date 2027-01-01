@@ -14,7 +14,7 @@ import android.widget.*;
 public final class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private LinearLayout body;
-    private TextView title, info, code, note, countdown;
+    private TextView title, info, code, note, connectionStatus;
     private ImageView pairingQr;
     private Button action, copy, approve, voiceAction, discover, more;
     private boolean resumed, checking;
@@ -106,9 +106,9 @@ public final class MainActivity extends Activity {
         body.addView(pairingQr, qrLayout);
         code = text(32, true, 0xffaadcff, 18);
         code.setLetterSpacing(.07f);
-        countdown = text(14, true, 0xff92e9cc, 6);
-        countdown.setGravity(Gravity.CENTER);
-        countdown.setVisibility(View.GONE);
+        connectionStatus = text(14, true, 0xff92e9cc, 6);
+        connectionStatus.setGravity(Gravity.CENTER);
+        connectionStatus.setVisibility(View.GONE);
         copy = extra("Copy code");
         copy.setOnClickListener(v -> {
             ScreenChannel session = ScreenService.active;
@@ -331,15 +331,18 @@ public final class MainActivity extends Activity {
             String pin = active ? session.code() : null;
             String check = active && !session.isPaired() ? session.match() : null;
             boolean voice = active && "voice".equals(ScreenService.mode);
-            // Update the clock independently so the QR bitmap is not recreated every second.
-            if (session instanceof RemoteBridge && (pin != null || session.isPaired())) {
-                long seconds = ((RemoteBridge)session).secondsLeft();
-                String status = ((RemoteBridge)session).liveVideo() ? "Live video · P2P" : "Preview";
-                countdown.setText((session.isPaired() ? status + " · Ends in " : "Pairing expires in ")
-                    + String.format(java.util.Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60));
-                countdown.setTextColor(seconds <= 20 ? 0xffffc588 : 0xff92e9cc);
-                countdown.setVisibility(View.VISIBLE);
-            } else countdown.setVisibility(View.GONE);
+            // Refresh connection status without recreating the QR bitmap.
+            if (session instanceof RemoteBridge && session.isPaired()) {
+                connectionStatus.setText(((RemoteBridge)session).liveVideo() ? "Live video · P2P" : "Preview");
+                connectionStatus.setTextColor(0xff92e9cc);
+                connectionStatus.setVisibility(View.VISIBLE);
+            } else if (session instanceof RemoteBridge && pin != null) {
+                long seconds = ((RemoteBridge)session).pairingSecondsLeft();
+                connectionStatus.setText(String.format(java.util.Locale.ROOT,
+                    "Pairing expires in %d:%02d", seconds / 60, seconds % 60));
+                connectionStatus.setTextColor(seconds <= 20 ? 0xffffc588 : 0xff92e9cc);
+                connectionStatus.setVisibility(View.VISIBLE);
+            } else connectionStatus.setVisibility(View.GONE);
             String state = active + "/" + pin + "/" + starting + "/" + waiting + ScreenService.message + selected + check + ScreenService.voiceInfo + ScreenService.speaking;
             if (!state.equals(previous)) {
                 previous = state;
@@ -372,7 +375,7 @@ public final class MainActivity extends Activity {
                     title.setText(session.isPaired() ? "Sharing with " + session.match() : pin == null ? "Connecting…" : "Connect a viewer");
                     info.setText(session.isPaired() ? "Switch to the app you chose. This pairing screen is hidden from the viewer. You can stop sharing from the notification."
                         : "On the other phone or laptop, open Connect another device on the website. Scan this QR or enter the 8 digits.");
-                    note.setText(session.isPaired() ? "Sharing ends when you lock your phone, disconnect or reach the time limit." : "Only show the QR or code to the person you want to connect.");
+                    note.setText(session.isPaired() ? "Sharing continues until you stop sharing, lock your phone or the viewer disconnects." : "Only show the QR or code to the person you want to connect.");
                 } else if (pin != null) {
                     title.setText("Connect this phone");
                     info.setText("Open Muzamil Mir’s AI in Chrome. Tap Live → This phone and enter this code within 2 minutes. Only enter it on muzamil-chat.vercel.app.");
@@ -380,7 +383,7 @@ public final class MainActivity extends Activity {
                 } else {
                     title.setText("Sharing with Chrome");
                     info.setText("Use Live in Muzamil Mir’s AI. For continuous guidance, open Chrome and the app you selected in split screen.");
-                    note.setText("Sharing stops when you lock your phone, after 1 minute disconnected or after 10 minutes in total.");
+                    note.setText("Sharing ends when you stop sharing, lock your phone or lose contact with Chrome for a minute.");
                 }
                 action.setText(active ? "Stop sharing" : starting || waiting ? "Starting…" : "Connect screen");
                 action.setEnabled(active || (!waiting && !starting));
