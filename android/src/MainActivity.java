@@ -77,7 +77,7 @@ public final class MainActivity extends Activity {
             button.setContentDescription(enabled ? "Share screen if the viewer chose " + digit : "Waiting for viewer, " + digit);
             GradientDrawable circle = new GradientDrawable();
             circle.setShape(GradientDrawable.OVAL);
-            circle.setStroke(dp(2), enabled ? 0xff83b4ff : 0xff405574);
+            circle.setStroke(dp(2), enabled ? 0xff83b4ff : 0xff657eaa);
             circle.setColor(enabled ? 0xff244880 : 0xff1a2a42);
             button.setBackground(new android.graphics.drawable.RippleDrawable(
                 android.content.res.ColorStateList.valueOf(0x55ffffff), circle, null));
@@ -150,7 +150,7 @@ public final class MainActivity extends Activity {
         numberRow = new LinearLayout(this);
         numberRow.setGravity(Gravity.CENTER);
         numberRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        numberRow.setPadding(0, dp(22), 0, dp(12));
+        numberRow.setPadding(0, dp(16), 0, dp(8));
         numberRow.setVisibility(View.GONE);
         body.addView(numberRow, -1, -2);
         connectionStatus = text(14, true, 0xff92e9cc, 6);
@@ -380,7 +380,8 @@ public final class MainActivity extends Activity {
             return;
         }
         int available = getResources().getDisplayMetrics().widthPixels - dp(56);
-        PairingQr qr = new PairingQr(pin, Math.min(dp(206), available));
+        int heightLimit = getResources().getConfiguration().screenHeightDp < 680 ? 176 : 206;
+        PairingQr qr = new PairingQr(pin, Math.min(dp(heightLimit), available));
         pairingQr.setImageBitmap(Bitmap.createBitmap(qr.pixels, qr.size, qr.size, Bitmap.Config.ARGB_8888));
         pairingQr.setVisibility(View.VISIBLE);
     }
@@ -394,8 +395,9 @@ public final class MainActivity extends Activity {
             if (active) startingUntil = 0;
             String pin = active ? session.code() : null;
             String check = active && !session.isPaired() ? session.match() : null;
-            RemoteBridge remote = check != null && session instanceof RemoteBridge ? (RemoteBridge)session : null;
-            boolean canChoose = remote != null && remote.canChoose();
+            // Preview the same three choices with the QR. Only a viewer's pick enables approval.
+            RemoteBridge remote = pin != null && session instanceof RemoteBridge ? (RemoteBridge)session : null;
+            boolean canChoose = check != null && remote != null && remote.canChoose();
             boolean voice = active && "voice".equals(ScreenService.mode);
             // Refresh connection status without recreating the QR bitmap.
             if (session instanceof RemoteBridge && session.isPaired()) {
@@ -417,6 +419,9 @@ public final class MainActivity extends Activity {
                 code.setText(localCode ? pin.substring(0,4) + " " + pin.substring(4) : "");
                 copy.setVisibility(localCode ? View.VISIBLE : View.GONE);
                 boolean waitingForViewer = pin != null && check == null && session.remote();
+                body.setPadding(dp(28), dp(waitingForViewer ? 36 : 60), dp(28), dp(waitingForViewer ? 28 : 52));
+                title.setPadding(0, dp(waitingForViewer ? 12 : 28), 0, 0);
+                info.setPadding(0, dp(waitingForViewer ? 8 : 16), 0, 0);
                 showPairingQr(waitingForViewer ? pin : null);
                 body.setKeepScreenOn(waitingForViewer || check != null);
                 qrActions.setVisibility(waitingForViewer ? View.VISIBLE : View.GONE);
@@ -443,8 +448,9 @@ public final class MainActivity extends Activity {
                 } else if (session.remote()) {
                     title.setText(session.isPaired() ? "Sharing your screen" : pin == null ? "Connecting…" : "Connect a viewer");
                     info.setText(session.isPaired() ? "Switch to the app you chose. This pairing screen is hidden from the viewer. You can stop sharing from the notification."
-                        : "Scan this QR on the website or send it to your viewer for upload. Return here to approve them.");
-                    note.setText(session.isPaired() ? "Sharing continues until you stop sharing, lock your phone or the viewer disconnects." : "Both buttons save the QR in Downloads. Send it only to someone you trust. Keep your phone unlocked.");
+                        : pin == null ? "Preparing your QR and three numbers…"
+                        : "Ask the viewer to scan or upload the QR. These numbers unlock when they pick one.");
+                    note.setText(session.isPaired() ? "Sharing continues until you stop sharing, lock your phone or the viewer disconnects." : "Only send the QR to someone you trust. Keep your phone unlocked and return here to approve.");
                 } else if (pin != null) {
                     title.setText("Connect this phone");
                     info.setText("Open Muzamil Mir’s AI in Chrome. Tap Live → This phone and enter this code within 2 minutes. Only enter it on muzamil-chat.vercel.app.");

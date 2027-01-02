@@ -10,6 +10,9 @@ public class RemoteTest {
             for (int i=0; i<150 && b.code()==null; i++) Thread.sleep(100);
             if (b.code()==null) throw new Exception("Room did not open");
             assert b.pairingSecondsLeft() > 0 && b.pairingSecondsLeft() <= 120;
+            String initialChoices = b.choices();
+            assert initialChoices.matches("[0-9]{3}") && initialChoices.chars().distinct().count() == 3;
+            assert !b.canChoose() && !b.isPaired();
             // Exercise the actual Android pixels instead of passing the room number to the viewer.
             PairingQr qr = new PairingQr(b.code(), 206);
             byte[] rgba = new byte[qr.pixels.length * 4];
@@ -28,7 +31,7 @@ public class RemoteTest {
             b.choose(b.choices().charAt(0));
             System.out.println("WAITING");
             String choices = viewer.readLine();
-            assert choices.equals(b.choices()) && choices.matches("[0-9]{3}") && choices.chars().distinct().count() == 3;
+            assert choices.equals(initialChoices) && choices.equals(b.choices());
             assert b.canChoose() && !b.isPaired();
             boolean wrong = args.length > 0 && args[0].equals("--wrong");
             b.choose(choices.charAt(wrong ? 2 : 1));
