@@ -1,6 +1,7 @@
 package app.zilmivo.screen;
 
 import android.content.Context;
+import android.media.projection.MediaProjection;
 import android.os.Handler;
 import android.os.Looper;
 import org.json.JSONObject;
@@ -19,6 +20,7 @@ final class ScreenVideo implements PeerConnection.Observer {
     private PeerConnection peer;
     private VideoSource source;
     private VideoTrack track;
+    private PlaybackAudio audio;
     private JavaI420Buffer lastFrame;
     private long lastTime;
     private volatile boolean closed;
@@ -30,7 +32,7 @@ final class ScreenVideo implements PeerConnection.Observer {
         this.fallback = fallback;
     }
 
-    void start(Context context) {
+    void start(Context context, MediaProjection audioGrant) {
         if (!initialized) {
             PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(context.getApplicationContext())
                     .createInitializationOptions());
@@ -47,6 +49,12 @@ final class ScreenVideo implements PeerConnection.Observer {
         if (peer == null) throw new IllegalStateException();
         peer.setAudioPlayout(false);
         peer.setAudioRecording(false);
+        if (audioGrant != null) {
+            DataChannel.Init options = new DataChannel.Init();
+            options.maxRetransmits = 0;
+            DataChannel channel = peer.createDataChannel("device-audio-v1", options);
+            if (channel != null) audio = new PlaybackAudio(audioGrant, channel);
+        }
         source = factory.createVideoSource(true);
         source.getCapturerObserver().onCapturerStarted(true);
         track = factory.createVideoTrack("screen", source);
@@ -80,7 +88,9 @@ final class ScreenVideo implements PeerConnection.Observer {
         if ("fallback".equals(data)) { fail(); return; }
         try {
             JSONObject msg = new JSONObject(data);
-            if (msg.has("answer") && !answered) {
+            if (msg.has("listen")) {
+                if (playing && audio != null) audio.listen(msg.getBoolean("listen"));
+            } else if (msg.has("answer") && !answered) {
                 peer.setRemoteDescription(new Sdp() {
                     @Override public void onSetSuccess() {
                         main.post(() -> {
@@ -139,6 +149,7 @@ final class ScreenVideo implements PeerConnection.Observer {
         if (closed) return;
         closed = true;
         main.removeCallbacksAndMessages(null);
+        if (audio != null) audio.close();
         if (lastFrame != null) { lastFrame.release(); lastFrame = null; }
         if (peer != null) peer.dispose();
         if (track != null) track.dispose();

@@ -19,6 +19,9 @@ public final class MainActivity extends Activity {
     private Button action, copy, voiceAction, more, download, share;
     private LinearLayout numberRow, qrActions;
     private Button shareLink;
+    private Switch deviceAudio;
+    private TextView audioHint;
+    private boolean requestPlayback;
     private final QrDownload qrDownload = new QrDownload();
     private boolean resumed, checking;
     private AlertDialog updateDialog;
@@ -190,6 +193,16 @@ public final class MainActivity extends Activity {
                 catch (ActivityNotFoundException e) { Toast.makeText(this,"Open Muzamil Mir’s AI in Chrome, tap Live and enter this code.",Toast.LENGTH_LONG).show(); }
             }
         });
+        deviceAudio = new Switch(this);
+        deviceAudio.setText("Share device audio");
+        deviceAudio.setTextColor(Color.WHITE);
+        deviceAudio.setTextSize(17);
+        deviceAudio.setSwitchPadding(dp(12));
+        deviceAudio.setMinHeight(dp(52));
+        deviceAudio.setSaveEnabled(false);
+        body.addView(deviceAudio, -1, -2);
+        audioHint = text(14, false, 0xffb5c4d9, 2);
+        audioHint.setText("Includes allowed music and recordings from any app, even when sharing one app. Android asks for microphone permission. Your mic and live calls stay private. Direct video only.");
         action = new Button(this);
         action.setAllCaps(false);
         action.setTextSize(17);
@@ -241,13 +254,15 @@ public final class MainActivity extends Activity {
     private void startSharing(String mode) {
         if (!idle()) return;
         selected = mode;
+        requestPlayback = "remote".equals(mode) && deviceAudio.isChecked();
+        deviceAudio.setChecked(false);
         waiting = true;
         action.setEnabled(false);
         ScreenService.message = "";
         java.util.List<String> permissions = new java.util.ArrayList<>();
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) permissions.add(Manifest.permission.POST_NOTIFICATIONS);
-        if (selected.equals("voice") && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+        if ((selected.equals("voice") || requestPlayback) && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
             permissions.add(Manifest.permission.RECORD_AUDIO);
         if (!permissions.isEmpty()) requestPermissions(permissions.toArray(new String[0]),10);
         else chooseScreen();
@@ -310,6 +325,10 @@ public final class MainActivity extends Activity {
     }
 
     private void chooseScreen() {
+        if (requestPlayback && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPlayback = false;
+            Toast.makeText(this, "Audio permission declined. Sharing screen only.", Toast.LENGTH_LONG).show();
+        }
         if (selected.equals("voice") && (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ||
                 !getSystemService(NotificationManager.class).areNotificationsEnabled())) {
             waiting = false;
@@ -335,12 +354,13 @@ public final class MainActivity extends Activity {
             try {
                 startingUntil = SystemClock.elapsedRealtime() + 3000;
                 startForegroundService(new Intent(this, ScreenService.class).putExtra("permission", data)
-                    .putExtra("mode",selected).putExtra("language",language));
+                    .putExtra("mode",selected).putExtra("language",language).putExtra("deviceAudio",requestPlayback));
             } catch (RuntimeException error) {
                 startingUntil = 0;
                 ScreenService.message = "Open this app and try sharing again.";
             }
         } else ScreenService.message = "Sharing cancelled. Nothing was sent.";
+        requestPlayback = false;
     }
 
     private void sendInvitation() {
@@ -431,6 +451,7 @@ public final class MainActivity extends Activity {
                 connectionStatus.setVisibility(View.VISIBLE);
             } else connectionStatus.setVisibility(View.GONE);
             String state = active + "/" + pin + "/" + starting + "/" + waiting + ScreenService.message + selected + check + canChoose + ScreenService.voiceInfo + ScreenService.speaking;
+            state += ScreenService.audioStatus;
             if (!state.equals(previous)) {
                 previous = state;
                 boolean localCode = pin != null && !session.remote();
@@ -449,9 +470,11 @@ public final class MainActivity extends Activity {
                 voiceAction.setVisibility(voice ? View.VISIBLE : View.GONE);
                 voiceAction.setText(pin != null ? "Enable in Chrome" : ScreenService.speaking ? "Pause voice" : "Ask by voice");
                 more.setVisibility(active || starting || waiting ? View.GONE : View.VISIBLE);
+                deviceAudio.setVisibility(more.getVisibility());
+                audioHint.setVisibility(more.getVisibility());
                 if (!active) {
                     title.setText("Share your screen");
-                    info.setText("Show one app or your screen on a laptop or another phone. Choose what to share, then return here for your QR.");
+                    info.setText("Show an app or your screen on another device. Choose what to share, then return for your QR and three numbers.");
                     note.setText(ScreenService.message.isEmpty()
                         ? "View only. Approve someone you trust. They may see your IP and save what you share."
                         : ScreenService.message);
@@ -461,7 +484,8 @@ public final class MainActivity extends Activity {
                     info.setText((words.isEmpty() ? "" : "Check both screens say “" + words + "”. Decline if different.\n")
                         + (canChoose ? "Tap the number your viewer picked to share. A wrong tap cancels."
                         : "Ask the viewer which number they picked on the website."));
-                    note.setText("Only share with someone you trust. They can see and record your screen.");
+                    note.setText(ScreenService.audioStatus.isEmpty() ? "Only share with someone you trust. They can see and record your screen."
+                        : "Device audio ON. The viewer can hear and record allowed media from any app. Decline to cancel.");
                 } else if (voice) {
                     title.setText(pin == null ? "Voice assistant" : "Enable voice");
                     info.setText(pin == null ? ScreenService.voiceInfo : "Tap Enable in Chrome. Sign in and confirm on this phone. You can then leave Chrome in Recents.");
@@ -471,7 +495,8 @@ public final class MainActivity extends Activity {
                     info.setText(session.isPaired() ? "Switch to the app you chose. This pairing screen is hidden from the viewer. You can stop sharing from the notification."
                         : pin == null ? "Preparing your QR and three numbers…"
                         : "Match a number on the website, share a link or scan the QR.");
-                    note.setText(session.isPaired() ? "Sharing continues until you stop sharing, lock your phone or the viewer disconnects." : "Invite only someone you trust. Return here and tap the number they picked to start sharing.");
+                    note.setText((ScreenService.audioStatus.isEmpty() ? "" : ScreenService.audioStatus + "\n")
+                        + (session.isPaired() ? "Sharing ends when you stop, lock your phone or the viewer disconnects." : "Invite only someone you trust. Return here and tap the number they picked to start sharing."));
                 } else if (pin != null) {
                     title.setText("Connect this phone");
                     info.setText("Open Muzamil Mir’s AI in Chrome. Tap Live → This phone and enter this code within 2 minutes. Only enter it on muzamil-chat.vercel.app.");

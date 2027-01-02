@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseScreenQr, parseViewerLink, screenInvite } from "../src/lib/screen-devices.ts";
 import { createViewer } from "../src/lib/remote-screen.ts";
+import { deviceAudio } from "../src/lib/device-audio.ts";
 
 test("Screen PNG invitations carry one room, expiry and the sharing phone's key fingerprint", async () => {
   const room = randomBytes(16).toString("base64url");
@@ -80,4 +81,76 @@ test("Two matching phones cancel number lookup before a room is opened", async t
     ? Response.json({channels:["test1","test2"]}) : Response.json({url:"wss://example.invalid",publishableKey:"test"}));
   await assert.rejects(findScreen("081",new AbortController().signal),/More than one phone/);
   assert.equal(closed,true);
+});
+
+test("A slow phone can answer a later probe without skipping the collision check", async t => {
+  const original = globalThis.WebSocket;
+  let probes = 0;
+  const room = "r".repeat(22);
+  const ticket = Date.now() + "." + "t".repeat(22) + "." + "v".repeat(43);
+  globalThis.WebSocket = class {
+    static OPEN = 1;
+    readyState = 1;
+    constructor() { queueMicrotask(() => this.onopen()); }
+    close() { this.readyState = 3; }
+    send(raw) {
+      const { topic, event, payload } = JSON.parse(raw);
+      const reply = (event, payload) => queueMicrotask(() => this.onmessage({ data: JSON.stringify({ topic, event, payload }) }));
+      if (event === "phx_join") return reply("phx_reply", {status:"ok"});
+      if (!topic.endsWith("test1") || ++probes < 4) return;
+      reply("broadcast", {event:"found", payload:{ probe:payload.payload.probe, fingerprint:"a".repeat(43),
+        expiresAt:Date.now()+100000, ticket }});
+    }
+  };
+  t.after(() => { globalThis.WebSocket = original; });
+  t.mock.method(globalThis,"fetch", async (url, options) => {
+    if (url !== "/api/live/numbers") return Response.json({url:"wss://example.invalid",publishableKey:"test"});
+    if (!JSON.parse(options.body).ticket) return Response.json({channels:["test1","test2"]});
+    assert.equal(JSON.parse(options.body).ticket, ticket);
+    assert.ok(probes >= 5);
+    return Response.json({room});
+  });
+  assert.equal((await findScreen("081",new AbortController().signal)).room, room);
+});
+
+test("Device playback requires a click, ignores duplicate or malformed audio and closes on mute and disconnect", async t => {
+  const original = globalThis.AudioContext;
+  const requests = [], played = [];
+  let closes = 0, player;
+  globalThis.AudioContext = class {
+    currentTime = 1;
+    state = "running";
+    async resume() {}
+    async close() { closes++; }
+    createBuffer(channels, size, rate) {
+      const samples = new Float32Array(size);
+      return {duration:size/rate, getChannelData:() => samples};
+    }
+    createBufferSource() {
+      return {connect() {}, start(time) { played.push([time,this.buffer.getChannelData(0)[0]]); }};
+    }
+  };
+  t.after(() => { if (original) globalThis.AudioContext = original; else delete globalThis.AudioContext; });
+  const channel = { readyState:"open", close() { this.readyState = "closed"; } };
+  const end = deviceAudio(channel, value => requests.push(value), state => { player = state; });
+  const data = new ArrayBuffer(964);
+  new DataView(data).setInt16(4, -16384, true);
+  channel.onmessage({data});
+  assert.deepEqual(requests, []);
+  assert.deepEqual(played, []);
+  await player.toggle();
+  channel.onmessage({data});
+  channel.onmessage({data});
+  channel.onmessage({data:new ArrayBuffer(5)});
+  assert.deepEqual(played, [[1.06,-0.5]]);
+  await player.toggle();
+  channel.onmessage({data});
+  assert.equal(played.length, 1);
+  await player.toggle();
+  end();
+  assert.equal(closes, 2);
+  assert.deepEqual(requests, [true,false,true,false]);
+  assert.equal(channel.readyState,"closed");
+  assert.equal(player,null);
+  assert.equal(channel.onmessage,null);
 });

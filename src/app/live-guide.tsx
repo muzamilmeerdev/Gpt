@@ -6,6 +6,7 @@ import { languages, LIVE_FRAME_LIMIT, type Language, type LiveStep } from "@/lib
 import { speechRecognition, type Recognition } from "./speech";
 import { connectPhone, enablePhoneVoice, type PhoneSession } from "@/lib/android-screen";
 import { connectRemote, type ViewerCheck } from "@/lib/remote-screen";
+import { deviceAudio, type DeviceAudio } from "@/lib/device-audio";
 import { findScreen } from "@/lib/find-screen";
 import { screenInvite, type ScreenDevice } from "@/lib/screen-devices";
 import { screenApk, screenName, screenVersion } from "@/lib/site";
@@ -70,9 +71,11 @@ function NumberEntry({ select }: { select: (digits: string, digit: string) => vo
   const field = useRef<HTMLInputElement>(null);
   const complete = digits.length === 3 && new Set(digits).size === 3;
   return <div className="phone-check number-check">
-    <span>{complete ? "Pick one of these numbers" : "Enter the phone’s 3 numbers"}</span>
+    <span>{complete ? "Ready to connect" : "Enter the phone’s 3 numbers"}</span>
     {complete ? <>
       <NumberButtons digits={digits} pick={digit => select(digits, digit)} />
+      <button type="button" className="live-primary" onClick={() => select(digits, "")}>Connect</button>
+      <p>Tap Connect to find the phone, then pick one number.</p>
       <button type="button" className="phone-back" onClick={() => {
         setDigits(""); requestAnimationFrame(() => field.current?.focus());
       }}>Change numbers</button>
@@ -86,6 +89,7 @@ function NumberEntry({ select }: { select: (digits: string, digit: string) => vo
             if (value.length === 3 && new Set(value).size < 3) event.target.select();
           }} />
       </label>
+      <button type="button" className="live-primary" disabled>Connect</button>
       {digits.length === 3 ? <p role="alert">Use three different digits in the order shown.</p>
         : <p>Tap <b>Connect screen</b> in the Screen app. Type the numbers below the QR from left to right.</p>}
     </>}
@@ -134,6 +138,7 @@ export function LiveGuide({ onDismiss, voiceLink = "", viewerLink = null, connec
   const [fullscreen, setFullscreen] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(false);
   const [streaming, setStreaming] = useState(false);
+  const [audio, setAudio] = useState<DeviceAudio | null>(null);
   const [deviceName, setDeviceName] = useState("");
   const [invitation, setInvitation] = useState(viewerLink);
   const [pairCode, setPairCode] = useState(voiceLink);
@@ -293,12 +298,13 @@ export function LiveGuide({ onDismiss, voiceLink = "", viewerLink = null, connec
         setVoiceEnabled(true);
       }).catch(() => fail(`Open Voice assistant in ${screenName} on this phone. Check your code and allow local access.`));
     } else if (phoneMode === "remote") {
-      if (initialPick) setComparison({ number: "", digits: initialPick.digits, selected: initialPick.digit, confirmed: false, pick: () => {} });
+      if (initialPick?.digit) setComparison({ number: "", digits: initialPick.digits, selected: initialPick.digit, confirmed: false, pick: () => {} });
       const connect = (target: NonNullable<typeof invite>) => {
         if (id !== session.current) return;
         pending.current = null;
         phone.current = connectRemote(target, phonePreview.current!, setComparison, ready, fail, video.current!, setStreaming,
-          () => { if (id === session.current) setWaitingForScreen(true); }, initialPick);
+          () => { if (id === session.current) setWaitingForScreen(true); }, initialPick,
+          (channel, listen) => deviceAudio(channel, listen, setAudio));
       };
       if (invite) connect(invite);
       else if (initialPick) {
@@ -565,6 +571,10 @@ export function LiveGuide({ onDismiss, voiceLink = "", viewerLink = null, connec
           </div>
           {source && <div className="live-toolbar">
             <span role="status" className={sharing && !showFrame ? "live-badge" : ""}>{viewing ? (streaming ? "Live video · P2P" : "Preview · Relay") + (deviceName ? " · " + deviceName : "") : source === "image" ? "Screenshot" : showFrame ? "Last frame" : source === "android" ? "Android" : "Live preview"}</span>
+            {viewing && streaming && audio && <button type="button" onClick={audio.toggle}
+              disabled={audio.state === "unavailable"} aria-pressed={audio.state === "playing"}>
+              {audio.state === "playing" ? "Mute" : audio.state === "retry" ? "Retry audio" : audio.state === "unavailable" ? "Audio unavailable" : "Hear audio"}
+            </button>}
             {sharing && (step || showFrame) &&
               <button onClick={() => setShowFrame(!showFrame)}>{showFrame ? "Live view" : step?.target ? "Show marker" : "Last frame"}</button>}
             {source === "image" && <button disabled={busy || choosing} onClick={() => picker.current?.click()}>Replace</button>}
@@ -589,8 +599,10 @@ export function LiveGuide({ onDismiss, voiceLink = "", viewerLink = null, connec
               <button className="live-primary" onClick={onDismiss}>Done</button>
             </> : androidSetup ? <>
               <h3>{phoneMode === "remote" ? "Connect another device" : phoneMode === "voice" ? "Voice assistant" : "This phone"}</h3>
+              {error && <p className="live-error" role="alert">{error}</p>}
               {phoneMode === "remote" && !scanning && !waitingForScreen && <ol className="pair-progress" aria-label="Connection steps">
-                <li aria-current={!comparison?.selected ? "step" : undefined}>Pick a number</li>
+                <li aria-current={!comparison ? "step" : undefined}>Connect</li>
+                <li aria-current={comparison && !comparison.selected ? "step" : undefined}>Pick a number</li>
                 <li aria-current={comparison?.selected ? "step" : undefined}>Confirm on phone</li>
               </ol>}
               {scanning ? <>
@@ -600,7 +612,7 @@ export function LiveGuide({ onDismiss, voiceLink = "", viewerLink = null, connec
                 <span>Viewer approved</span>
                 <p>On the sharing phone, switch to the app you selected. Waiting for the first image…</p>
               </div> : comparison ? <div className="phone-check number-check">
-                <span>{comparison.selected ? "Waiting for the phone" : "Pick a number"}</span>
+                <span>{comparison.selected ? "Waiting for the phone" : "Phone found · Pick a number"}</span>
                 <NumberButtons digits={comparison.digits} selected={comparison.selected} pick={comparison.pick} />
                 {comparison.words && <p className="number-words">Check both screens say <b>{comparison.words}</b>. If different, cancel.</p>}
                 <p role="status">{comparison.confirmed
@@ -646,11 +658,11 @@ export function LiveGuide({ onDismiss, voiceLink = "", viewerLink = null, connec
                 {choosing ? <button className="live-secondary" type="button" onClick={reset}>Cancel</button>
                   : <button className="live-primary" type="submit" disabled={pairCode.length !== 8}>{phoneMode === "voice" ? "Enable voice" : "Connect"}</button>}
               </form>}
-              {error && <p className="live-error" role="alert">{error}</p>}
               {!choosing && !scanning && <p className="phone-steps">{phoneMode === "remote"
                 ? <>For number matching, install <a href={screenApk} download>Screen {screenVersion}</a> on the sharing phone.</>
                 : <><a href={screenApk} download>Download {screenName} {screenVersion}</a> on the sharing phone.</>}</p>}
-              {choosing ? !comparison && <p role="status">Waiting for {screenName}…</p> :
+              {choosing ? !comparison && !waitingForScreen && <p role="status">{phoneMode === "remote"
+                ? "Finding the phone… Keep Screen open on the sharing phone." : `Waiting for ${screenName}…`}</p> :
                 !connectOnly && !scanning && !readingQr && <button className="phone-back" onClick={reset}>← Back to sharing options</button>}
             </> : <>
               <h3>Get help with what you see</h3>
@@ -674,7 +686,9 @@ export function LiveGuide({ onDismiss, voiceLink = "", viewerLink = null, connec
         ) : viewing ? (
           <section className="live-guide">
             <h3>Viewing Android screen</h3>
-            <p>{streaming ? "Video is coming directly from the phone." : "A slower preview is arriving through the relay. For direct video, try the same Wi-Fi network."} If the screen is blank, ask the owner to open the app they chose to share.</p>
+            <p>{streaming ? "Video is coming directly from the phone." : "The slower relay preview has no audio. For direct video, try the same Wi-Fi network."} If the screen is blank, ask the owner to open the app they chose to share.</p>
+            {streaming && <p>{audio ? "Only supported media can be heard. Live calls and the microphone stay private." :
+              "For sound, enable Share device audio on the sharing phone before connecting."}</p>}
             <p className="live-note">The owner can end sharing at any time. No images from this view are sent to the AI.</p>
           </section>
         ) : (

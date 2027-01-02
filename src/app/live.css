@@ -78,6 +78,8 @@
 .phone-check { padding: 20px; background: var(--wash); border-radius: 18px; text-align: center; font-size: 14px; }
 .phone-check span { font-weight: 600; }
 .number-check { padding: 20px 14px 16px; }
+.number-check .live-primary { width: 100%; margin-bottom: 12px; }
+.number-check .live-primary:disabled { opacity: .5; }
 .number-check > span { font-size: 17px; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .qr-alternative { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; }
 .qr-alternative::before, .qr-alternative::after { content: ""; flex: 1; height: 1px; background: var(--border); }
@@ -147,7 +149,7 @@
   box-shadow: 0 0 0 2px #fff, 0 0 0 8px #2478ff59;
   pointer-events: none;
 }
-.live-toolbar { font-size: 13px; padding: 8px 12px; gap: 6px; }
+.live-toolbar { font-size: 13px; padding: 8px 12px; gap: 6px; flex-wrap: wrap; }
 .live-toolbar span { margin-right: auto; color: #b7c9e3; }
 .live-badge::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #55ebba; }
 .live-auto { padding: 12px 14px; background: var(--sidebar); border-radius: 14px; }

@@ -73,6 +73,7 @@ export function connectRemote(
   video?: HTMLVideoElement, onVideo?: (streaming: boolean) => void,
   onWaitingForScreen?: () => void,
   initialPick?: { digits: string; digit: string },
+  onAudio?: (channel: RTCDataChannel, listen: (enabled: boolean) => void) => () => void,
 ) {
   const topic = "realtime:zilmivo-v2-" + invite.room;
   const started = Date.now();
@@ -83,6 +84,7 @@ export function connectRemote(
   let timer: ReturnType<typeof setInterval>;
   let streamNumber = 0;
   let direct: RTCPeerConnection | undefined;
+  let closeAudio: (() => void) | undefined;
   let canStream = !!video && typeof RTCPeerConnection !== "undefined";
   let streaming = false, approved = false;
   let digits = "", selected = "", confirmed = false;
@@ -121,6 +123,8 @@ export function connectRemote(
     clearTimeout(interrupted);
     const old = direct;
     direct = undefined;
+    closeAudio?.();
+    closeAudio = undefined;
     old?.close();
     if (video) {
       video.onplaying = null;
@@ -163,6 +167,15 @@ export function connectRemote(
       if (direct || typeof msg.offer !== "string" || msg.offer.length > 32000) return;
       const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
       direct = pc;
+      pc.ondatachannel = ({ channel }) => {
+        if (pc !== direct || stopped || closeAudio || !onAudio || channel.label !== "device-audio-v1") {
+          channel.close();
+          return;
+        }
+        closeAudio = onAudio(channel, listen => {
+          if (pc === direct && streaming && !stopped) void control(JSON.stringify({ listen }));
+        });
+      };
       pc.onconnectionstatechange = () => {
         if (pc !== direct) return;
         if (pc.connectionState === "disconnected") checkPlayback();
@@ -222,11 +235,11 @@ export function connectRemote(
       if (!digits && /^choices:[0-9]{3}$/.test(command)) {
         const choices = command.slice(8);
         if (new Set(choices).size !== 3 || (initialPick && (initialPick.digits !== choices ||
-            initialPick.digit.length !== 1 || !choices.includes(initialPick.digit)))) {
+            (initialPick.digit && (initialPick.digit.length !== 1 || !choices.includes(initialPick.digit)))))) {
           return end("These numbers do not match the phone. Ask for a new invitation.");
         }
         digits = choices;
-        if (initialPick) pick(initialPick.digit);
+        if (initialPick?.digit) pick(initialPick.digit);
         else showCheck();
       } else if (selected && command === "picked:" + selected) {
         confirmed = true;
@@ -302,6 +315,8 @@ export function connectRemote(
     };
     timer = setInterval(() => {
       if (stopped) return;
+      if (!digits && !approved && !last && Date.now() - started > 20000)
+        return end("The phone didn’t respond. Keep Screen open, start a fresh connection and try again.");
       if (!last && !approved && invite.expiresAt && Date.now() >= invite.expiresAt) {
         return end("This invitation expired. Ask the phone owner to tap Connect screen again.");
       }

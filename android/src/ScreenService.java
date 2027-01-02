@@ -18,6 +18,7 @@ public final class ScreenService extends Service {
     static volatile ScreenChannel active;
     static volatile String mode = "local", voiceInfo = "";
     static volatile boolean speaking;
+    static volatile String audioStatus = "";
     private volatile PhoneVoice voice;
     private volatile ScreenVideo video;
     private long lastPreview;
@@ -80,11 +81,14 @@ public final class ScreenService extends Service {
             NotificationManager notifications = getSystemService(NotificationManager.class);
             notifications.createNotificationChannel(new NotificationChannel(CHANNEL, "Screen sharing", NotificationManager.IMPORTANCE_LOW));
             mode = intent.getStringExtra("mode");
+            audioStatus = "remote".equals(mode) && intent.getBooleanExtra("deviceAudio", false)
+                && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                ? "Device audio enabled" : "";
             language = intent.getStringExtra("language");
             int serviceType = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION;
             if ("voice".equals(mode) && Build.VERSION.SDK_INT >= 30)
                 serviceType |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
-            startForeground(71, notification("Waiting for a connection"), serviceType);
+            startForeground(71, notification(audioStatus.isEmpty() ? "Waiting for a connection" : "Waiting for a viewer · Device audio enabled"), serviceType);
             Intent grant = intent.getParcelableExtra("permission");
             projection = getSystemService(MediaProjectionManager.class).getMediaProjection(Activity.RESULT_OK, grant);
             projection.registerCallback(callback, main);
@@ -142,17 +146,22 @@ public final class ScreenService extends Service {
                 remote.onVideo(data -> main.post(() -> {
                     if (video == next) next.receive(data);
                 }));
-                try { next.start(this); }
+                try { next.start(this, audioStatus.isEmpty() ? null : projection); }
                 catch (RuntimeException | LinkageError unsupported) { fallback(); }
             }
             configure(size.x, size.y);
             if (voice != null) voiceStatus("Open another app and tap Ask here to speak.");
-            else getSystemService(NotificationManager.class).notify(71,
-                notification(bridge.remote() ? "Sharing with one viewer · View only" : "Sharing with Chrome on this phone"));
+            else showStatus();
         } catch (RuntimeException error) {
             message = "Couldn’t read that screen. Start a new session and choose another app.";
             stopSelf();
         }
+    }
+
+    private void showStatus() {
+        if (video == null && !audioStatus.isEmpty()) audioStatus = "Preview only · Audio off";
+        getSystemService(NotificationManager.class).notify(71, notification(!bridge.remote()
+            ? "Sharing with Chrome on this phone" : "Sharing with one viewer · " + (audioStatus.isEmpty() ? "View only" : audioStatus)));
     }
 
     private void fallback() {
@@ -161,6 +170,7 @@ public final class ScreenService extends Service {
         video = null;
         ((RemoteBridge)bridge).signal("fallback");
         old.close();
+        showStatus();
     }
 
     private void endSharing() {
@@ -253,6 +263,7 @@ public final class ScreenService extends Service {
         if (video != null) { video.close(); video = null; }
         if (voice != null) { voice.close(); voice = null; }
         voiceInfo = "";
+        audioStatus = "";
         speaking = false;
         main.removeCallbacksAndMessages(null);
         if (listening) unregisterReceiver(lock);

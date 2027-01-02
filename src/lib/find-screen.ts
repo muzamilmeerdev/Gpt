@@ -1,7 +1,7 @@
 import type { ScreenInvite } from "./screen-devices";
 
 type Offer = { ticket: string; fingerprint: string; expiresAt: number };
-const missing = "No matching phone. Check the order, keep Screen open or use the QR.";
+const missing = "No matching phone. Tap Connect screen in Screen 3.12 or newer, keep it open and enter the fresh digits in order. You can also scan the QR.";
 
 async function request(digits: string, signal: AbortSignal, ticket?: string) {
   const response = await fetch("/api/live/numbers", {
@@ -17,7 +17,7 @@ async function request(digits: string, signal: AbortSignal, ticket?: string) {
 
 export async function findScreen(digits: string, cancel: AbortSignal): Promise<ScreenInvite> {
   if (!/^\d{3}$/.test(digits) || new Set(digits).size !== 3) throw Error("Enter three different digits.");
-  const signal = AbortSignal.any([cancel, AbortSignal.timeout(18000)]);
+  const signal = AbortSignal.any([cancel, AbortSignal.timeout(25000)]);
   const [{ channels }, config] = await Promise.all([
     request(digits, signal), fetch("/api/live/link", { cache: "no-store", signal }),
   ]);
@@ -31,11 +31,11 @@ export async function findScreen(digits: string, cancel: AbortSignal): Promise<S
     const joined = new Set<string>();
     let ref = 0, done = false;
     let candidate: Offer | undefined;
-    let retry: ReturnType<typeof setTimeout>, deadline: ReturnType<typeof setTimeout>;
+    let retry: ReturnType<typeof setInterval>, deadline: ReturnType<typeof setTimeout>;
     function finish(error?: string) {
       if (done) return;
       done = true;
-      clearTimeout(retry);
+      clearInterval(retry);
       clearTimeout(deadline);
       signal.removeEventListener("abort", lost);
       socket.close();
@@ -67,9 +67,8 @@ export async function findScreen(digits: string, cancel: AbortSignal): Promise<S
           joined.add(msg.topic);
           if (joined.size === topics.length) {
             search();
-            // Wait for a second phone before choosing a room. Never pick the first responder blindly.
-            retry = setTimeout(search, 800);
-            deadline = setTimeout(() => finish(), 2200);
+            retry = setInterval(search, 1000);
+            deadline = setTimeout(() => finish(missing), 8000);
           }
           return;
         }
@@ -81,7 +80,12 @@ export async function findScreen(digits: string, cancel: AbortSignal): Promise<S
         if (candidate && (candidate.ticket !== item.ticket || candidate.fingerprint !== item.fingerprint)) {
           return finish("More than one phone has these numbers. Use Share link or scan the QR.");
         }
-        candidate = item;
+        // Even a late first reply must leave time for a second matching phone to respond.
+        if (!candidate) {
+          candidate = item;
+          clearTimeout(deadline);
+          deadline = setTimeout(() => finish(), 2200);
+        }
       } catch { /* Ignore unrelated broadcasts. */ }
     };
   });
