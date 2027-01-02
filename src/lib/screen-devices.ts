@@ -1,4 +1,4 @@
-export type ScreenDevice = { pin: string; name: string };
+export type ScreenDevice = { pin: string; name: string; digits?: string };
 export type ScreenInvite = { room: string; expiresAt: number; fingerprint: string };
 
 const inviteFormat = /^([A-Za-z0-9_-]{22})\.(\d{13})\.([A-Za-z0-9_-]{43})$/;
@@ -25,10 +25,29 @@ function deviceName(name: string) {
 }
 
 export function parseDeviceLink(hash: string): ScreenDevice | null {
+  const current = /^#screen-device-([^/]{80})\/(\d{3})\/([^/]{1,512})$/.exec(hash);
+  if (current) {
+    try { return readDevice(current[1], decodeURIComponent(current[3]), current[2]); }
+    catch { return null; }
+  }
   const match = /^#screen-device-(\d{8})\/(.{1,512})$/.exec(hash);
   if (!match) return null;
   try { return { pin: match[1], name: deviceName(decodeURIComponent(match[2])) }; }
   catch { return null; }
+}
+
+// A number is a confirmation choice, never a room identifier. Keep the invitation in the fragment.
+function readDevice(pin: string, name: string, digits: unknown): ScreenDevice | null {
+  const invite = screenInvite(pin);
+  if (!invite) return null;
+  if (!invite.fingerprint) return digits === undefined ? { pin, name: deviceName(name) } : null;
+  if (typeof digits !== "string" || !/^\d{3}$/.test(digits) || new Set(digits).size !== 3) return null;
+  return { pin, name: deviceName(name), digits };
+}
+
+export function parseViewerLink(hash: string): ScreenDevice | null {
+  const match = /^#screen-join-([^/]{80})\/(\d{3})$/.exec(hash);
+  return match ? readDevice(match[1], "Android phone", match[2]) : null;
 }
 
 const bytes = (text: string) => Uint8Array.from(atob(text), c => c.charCodeAt(0));
@@ -43,7 +62,9 @@ export function discoverPhones(
   const found = new Map<string, ScreenDevice & { seen: number }>();
   let socket: WebSocket | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
-  const deadline = setTimeout(() => finish("expired"), 110000);
+  const expires = phone && screenInvite(phone.pin)?.expiresAt;
+  const lifetime = expires ? Math.min(120000, expires - Date.now()) : 120000;
+  const deadline = setTimeout(() => finish("expired"), Math.max(0, lifetime));
   let stopped = false;
   function stop() {
     if (stopped) return;
@@ -83,6 +104,7 @@ export function discoverPhones(
     }
     async function announce() {
       if (!phone || stopped) return;
+      if (expires && expires <= time()) return finish("expired");
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const data = new TextEncoder().encode(JSON.stringify({ ...phone, sent: time() }));
       const body = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, cipherKeys[0], data);
@@ -102,7 +124,10 @@ export function discoverPhones(
             if (++tick % 5 === 0) emit("heartbeat", {});
             if (phone) void announce().catch(() => finish("unavailable"));
             else {
-              for (const [key, item] of found) if (time() - item.seen > 9000) found.delete(key);
+              for (const [key, item] of found) {
+                const until = screenInvite(key)?.expiresAt;
+                if (time() - item.seen > 9000 || (until && until <= time())) found.delete(key);
+              }
               update([...found.values()]);
             }
           }, 2500);
@@ -115,8 +140,11 @@ export function discoverPhones(
             const data = await crypto.subtle.decrypt({ name: "AES-GCM", iv: box.slice(0,12) }, key, box.slice(12));
             const device = JSON.parse(new TextDecoder().decode(data));
             if (stopped || typeof device.name !== "string" || typeof device.pin !== "string" ||
-                !/^\d{8}$/.test(device.pin) || !Number.isSafeInteger(device.sent) || Math.abs(time() - device.sent) > 9000) return;
-            found.set(device.pin, { pin: device.pin, name: deviceName(device.name), seen: device.sent });
+                !Number.isSafeInteger(device.sent) || Math.abs(time() - device.sent) > 9000) return;
+            const trusted = readDevice(device.pin, device.name, device.digits);
+            const until = trusted && screenInvite(trusted.pin)?.expiresAt;
+            if (!trusted || (until && until <= time())) return;
+            found.set(trusted.pin, { ...trusted, seen: device.sent });
             update([...found.values()]);
             return;
           } catch { /* A neighbouring time window may match. */ }

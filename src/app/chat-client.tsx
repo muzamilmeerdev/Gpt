@@ -8,7 +8,7 @@ import "highlight.js/styles/github.css";
 import { AppLinks, Credit } from "./app-tools";
 import { LiveGuide, ScreenIcon } from "./live-guide";
 import { ScreenUpdateNotice } from "./screen-update";
-import { parseDeviceLink, type ScreenDevice } from "@/lib/screen-devices";
+import { parseDeviceLink, parseViewerLink, type ScreenDevice } from "@/lib/screen-devices";
 import { speechRecognition, type Recognition } from "./speech";
 import { appName, screenName } from "@/lib/site";
 import { GROQ_MODEL } from "@/lib/ai-models";
@@ -142,6 +142,8 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
   const [liveOpen, setLiveOpen] = useState<false | "guide" | "connect">(false);
   const [voiceLink, setVoiceLink] = useState("");
   const [deviceLink, setDeviceLink] = useState<ScreenDevice | null>(null);
+  const [viewerLink, setViewerLink] = useState<ScreenDevice | null>(null);
+  const pendingScreenLink = useRef("");
   const [speaking, setSpeaking] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -168,12 +170,15 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
       const url = new URL(window.location.href);
       const voice = /^#screen-voice-(\d{8})$/.exec(url.hash);
       const device = parseDeviceLink(url.hash);
-      const connect = url.hash === "#connect";
+      const viewer = parseViewerLink(url.hash);
+      const connect = url.hash === "#connect" || !!viewer;
       if (!voice && !device && !connect) return;
+      pendingScreenLink.current = viewer || device?.digits ? url.hash : "";
       url.hash = "";
       window.history.replaceState(window.history.state, "", url);
       setVoiceLink(voice?.[1] ?? "");
       setDeviceLink(device);
+      setViewerLink(viewer);
       setLiveOpen(connect ? "connect" : "guide");
     }
     window.addEventListener("hashchange", openPhoneLink);
@@ -185,6 +190,14 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
       })
       .catch(() => setUser(null))
       .finally(() => {
+        // Only carry a pending invitation across a sign-in redirect in this tab.
+        try {
+          const saved = sessionStorage.getItem("screen-invite");
+          sessionStorage.removeItem("screen-invite");
+          if (!location.hash && saved && (parseViewerLink(saved) || parseDeviceLink(saved)?.digits)) {
+            window.history.replaceState(window.history.state, "", saved);
+          }
+        } catch { /* Storage is optional. The original link can be opened again. */ }
         openPhoneLink();
         const url = new URL(window.location.href);
         const result = url.searchParams.get("google");
@@ -306,6 +319,7 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
           setLiveOpen(false);
           setVoiceLink("");
           setDeviceLink(null);
+          setViewerLink(null);
           setWebSearch(false);
           setInput("");
           setAttachments([]);
@@ -422,6 +436,10 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
     if (!await discardDraft(true)) return;
     const response = await fetch("/api/auth/logout", { method: "POST" });
     if (!response.ok) { setSettingsError("Logout failed. Please try again."); return; }
+    setLiveOpen(false);
+    setDeviceLink(null);
+    setViewerLink(null);
+    pendingScreenLink.current = "";
     abortControllerRef.current?.abort();
     recognitionRef.current?.stop();
     window.speechSynthesis.cancel();
@@ -796,14 +814,18 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
   if (!user) {
     return (
       <main className="auth-page openchat-home">
-        {!authLoading && <ScreenUpdateNotice entry={deviceLink || voiceLink ? "pairing" : "home"} />}
+        {!authLoading && !viewerLink && !deviceLink?.digits && <ScreenUpdateNotice entry={deviceLink || voiceLink ? "pairing" : "home"} />}
         {children}
         <section className="auth-card" aria-labelledby="auth-heading" aria-busy={authLoading}>
           <h2 id="auth-heading">{authMode === "login" ? "Welcome back" : authMode === "signup" ? "Create your account" : "Reset your password"}</h2>
-          <p>{authMode === "login" ? "Ask AI about a PDF, debug code or get help with what’s on your screen. Log in to start." : authMode === "signup" ? "Your chats sync securely to your account" : "We’ll email you a secure reset link"}</p>
+          <p>{authMode === "login" ? viewerLink ? "Sign in to choose a number and request the phone’s screen." : deviceLink?.digits ? "Sign in with the same account as your other device to show this phone." : "Ask AI about a PDF, debug code or get help with what’s on your screen. Log in to start." : authMode === "signup" ? "Your chats sync securely to your account" : "We’ll email you a secure reset link"}</p>
           {googleEnabled && authMode !== "forgot" && (
             <>
-              <form method="post" action="/api/auth/google">
+              <form method="post" action="/api/auth/google" onSubmit={() => {
+                try {
+                  if (pendingScreenLink.current) sessionStorage.setItem("screen-invite", pendingScreenLink.current);
+                } catch { /* The user can reopen the invitation after signing in. */ }
+              }}>
                 <button type="submit" className="google-sign-in" disabled={authLoading || submitting}>
                   <svg aria-hidden="true" width="20" height="20" viewBox="0 0 48 48">
                     <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z" />
@@ -1094,8 +1116,8 @@ export default function ChatClient({ children }: { children: React.ReactNode }) 
         </div>
         <p className="disclaimer">{active?.temporary ? "Temporary chats aren’t saved. Usage may still be recorded." : `${appName} can make mistakes. Check important info.`}</p>
       </section>
-      {liveOpen && <LiveGuide key={deviceLink?.pin || voiceLink || liveOpen} connectOnly={liveOpen === "connect"} deviceLink={deviceLink} voiceLink={voiceLink}
-        onDismiss={() => { setDeviceLink(null); setVoiceLink(""); setLiveOpen(false); void loadUsage(); }} />}
+      {liveOpen && <LiveGuide key={viewerLink?.pin || deviceLink?.pin || voiceLink || liveOpen} connectOnly={liveOpen === "connect"} deviceLink={deviceLink} viewerLink={viewerLink} voiceLink={voiceLink}
+        onDismiss={() => { pendingScreenLink.current = ""; setViewerLink(null); setDeviceLink(null); setVoiceLink(""); setLiveOpen(false); void loadUsage(); }} />}
       {settingsOpen && (
         <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setSettingsOpen(false)}>
           <section className="settings-modal" role="dialog" aria-modal="true" aria-label={`${appName} settings`}>

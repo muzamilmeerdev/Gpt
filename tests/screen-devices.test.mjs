@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { discoverPhones, parseDeviceLink, parseScreenQr, screenInvite } from "../src/lib/screen-devices.ts";
+import { discoverPhones, parseDeviceLink, parseScreenQr, parseViewerLink, screenInvite } from "../src/lib/screen-devices.ts";
 import { createViewer } from "../src/lib/remote-screen.ts";
 
 test("Screen PNG invitations carry one room, expiry and the sharing phone's key fingerprint", async () => {
@@ -30,7 +30,21 @@ test("Only Zilmivo Screen remote QR codes are accepted, including leading zeroes
   }
 });
 
-test("The device link carries just an 8-digit code and a display label", () => {
+test("Only an invitation and three unique choices can open a number match", () => {
+  const pin = [randomBytes(16).toString("base64url"), Date.now()+120000, randomBytes(32).toString("base64url")].join(".");
+  const digits = "081";
+  assert.deepEqual(parseViewerLink(`#screen-join-${pin}/${digits}`), { pin, digits, name:"Android phone" });
+  assert.deepEqual(parseDeviceLink(`#screen-device-${pin}/${digits}/Test%20Phone`), { pin, digits, name:"Test Phone" });
+  for (const invalid of ["", "01", "000", "0813", "0-1", "081/extra"]) {
+    assert.equal(parseViewerLink(`#screen-join-${pin}/${invalid}`), null);
+    assert.equal(parseDeviceLink(`#screen-device-${pin}/${invalid}/Test`), null);
+  }
+  assert.equal(parseViewerLink("#screen-join-081"), null);
+  assert.equal(parseViewerLink("#screen-join-12345678/081"), null);
+  assert.equal(parseDeviceLink(`#screen-join-${pin}/081`), null);
+});
+
+test("Legacy device links still accept an 8-digit code and a display label", () => {
   assert.deepEqual(parseDeviceLink("#screen-device-01234567/Example%20Phone"), { pin:"01234567", name:"Example Phone" });
   assert.equal(parseDeviceLink("#screen-device-01234567/%ZZ"), null);
   assert.equal(parseDeviceLink("#screen-device-123/Phone"), null);
@@ -80,11 +94,12 @@ test("Only another device with the same account keys sees an encrypted announcem
   account = [keys[1], keys[0], keys[2]];
   await join(null,list=>{ if (list.length) found.resolve(list[0]); });
   account = keys;
-  const phone = {pin:"01234567",name:"Demo Android"};
+  const phone = {pin:[randomBytes(16).toString("base64url"), Date.now()+120000, randomBytes(32).toString("base64url")].join("."),name:"Demo Android", digits:"027"};
   await join(phone,()=>{});
   const match = await found.promise;
   assert.equal(match.pin, phone.pin);
   assert.equal(match.name, phone.name);
+  assert.equal(match.digits, phone.digits);
   assert.ok(payloads.length && payloads.every(data=>!data.includes(phone.pin)&&!data.includes(phone.name)));
   await new Promise(resolve=>setTimeout(resolve,70));
   assert.deepEqual(other,[]);

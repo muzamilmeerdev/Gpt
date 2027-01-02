@@ -16,6 +16,7 @@ function shouldRemind(entry: Entry) {
     if (choice === "done" || Number(choice) > Date.now()) return false;
     // Both Download and Not now used to set the same "seen" flag.
     return entry === "pairing" || !!choice ||
+      !!localStorage.getItem("screen-update-3.10") ||
       !!localStorage.getItem("screen-update-3.9") ||
       !!localStorage.getItem("screen-update-3.8") ||
       !!localStorage.getItem("screen-update-3.7") ||
@@ -72,7 +73,7 @@ export function ScreenUpdateNotice({ entry }: { entry: Entry }) {
       <span>Android · Version {screenVersion}</span>
     </div>
     <h2 id="screen-release">Using the old Screen app?</h2>
-    <p id="screen-instructions">Update <strong>{screenName}</strong> to see three numbers below your QR as soon as it appears. Keep your existing app installed.</p>
+    <p id="screen-instructions">Update <strong>{screenName}</strong> to match numbers without scanning a QR. Use My devices or Share link.</p>
     <p>Stop sharing first. Download the APK, open it on the sharing phone and tap <strong>Update</strong>.</p>
     <a href={screenApk} download className="primary-action" onClick={() => dismiss(true)}>Download update · 24 MB</a>
     <div className="screen-update-actions">

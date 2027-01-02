@@ -64,6 +64,7 @@ export function connectRemote(
   onReady: () => void, onEnd: (reason: string) => void,
   video?: HTMLVideoElement, onVideo?: (streaming: boolean) => void,
   onWaitingForScreen?: () => void,
+  initialPick?: { digits: string; digit: string },
 ) {
   const topic = "realtime:zilmivo-v2-" + invite.room;
   const started = Date.now();
@@ -198,7 +199,7 @@ export function connectRemote(
       void link.seal("stop").then(packet => publish("control", { packet })).catch(() => {}).finally(() => socket?.close());
     } else socket?.close();
   }
-  function end(reason = "Sharing ended. Reconnect using a new QR.") {
+  function end(reason = "Sharing ended. Ask the phone owner to start a new session.") {
     if (stopped) return;
     stop();
     onEnd(reason);
@@ -208,12 +209,16 @@ export function connectRemote(
     if (data[0] === 123) return signal(data);
     if (data.byteLength < 20) {
       const command = new TextDecoder().decode(data);
-      if (command === "mismatch") return end("The numbers didn’t match. Nothing was shared. Connect again using a new QR.");
+      if (command === "mismatch") return end("The numbers didn’t match. Nothing was shared. Start a new session.");
       if (!digits && /^choices:[0-9]{3}$/.test(command)) {
         const choices = command.slice(8);
-        if (new Set(choices).size !== 3) return end("Invalid numbers. Reconnect using a new QR.");
+        if (new Set(choices).size !== 3 || (initialPick && (initialPick.digits !== choices ||
+            initialPick.digit.length !== 1 || !choices.includes(initialPick.digit)))) {
+          return end("These numbers do not match the phone. Ask for a new invitation.");
+        }
         digits = choices;
-        showCheck();
+        if (initialPick) pick(initialPick.digit);
+        else showCheck();
       } else if (selected && command === "picked:" + selected) {
         confirmed = true;
         showCheck();
@@ -276,7 +281,7 @@ export function connectRemote(
             if (canStream) await control("video");
             await control("ready");
           } catch {
-            end("Couldn’t verify the phone. Ask for a new QR.");
+            end("Couldn’t verify the phone. Ask for a new invitation.");
           } finally { exchanging = false; }
         } else if (event === "screen" && link) {
           const active = link;
@@ -289,11 +294,11 @@ export function connectRemote(
     timer = setInterval(() => {
       if (stopped) return;
       if (!last && !approved && invite.expiresAt && Date.now() >= invite.expiresAt) {
-        return end("This QR expired. Ask the phone owner to tap Connect screen for a new QR.");
+        return end("This invitation expired. Ask the phone owner to tap Connect screen again.");
       }
       if (!last && Date.now() - started > 120000) return end(approved
         ? "No screen appeared. Choose the app you want to share, then switch to it after approval."
-        : "Connection timed out. Tap Connect screen on the phone and try the new QR.");
+        : "Connection timed out. Tap Connect screen on the phone and try again.");
       if (last && Date.now() - last > 16000) return end("The phone disconnected.");
       if (++tick % 7 === 0) emit("heartbeat", {});
       if (link) void control("ready");

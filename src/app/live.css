@@ -78,7 +78,9 @@
 .phone-check { padding: 20px; background: var(--wash); border-radius: 18px; text-align: center; font-size: 14px; }
 .phone-check span { font-weight: 600; }
 .number-check { padding: 20px 14px 16px; }
-.number-check > span { font-size: 17px; letter-spacing: -.02em; }
+.number-check > span { font-size: 17px; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.qr-alternative { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; }
+.qr-alternative::before, .qr-alternative::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 .number-check details { margin-top: 12px; color: var(--muted); font-size: 13px; }
 .number-check summary { color: var(--accent); cursor: pointer; }
 .number-check b { color: var(--text); font-variant-numeric: tabular-nums; }

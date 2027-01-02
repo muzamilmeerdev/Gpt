@@ -17,7 +17,7 @@ public final class MainActivity extends Activity {
     private TextView title, info, code, note, connectionStatus;
     private ImageView pairingQr;
     private Button action, copy, voiceAction, more, download, share;
-    private LinearLayout numberRow, qrActions;
+    private LinearLayout numberRow, qrActions, linkActions;
     private final QrDownload qrDownload = new QrDownload();
     private boolean resumed, checking;
     private AlertDialog updateDialog;
@@ -168,6 +168,11 @@ public final class MainActivity extends Activity {
             getSystemService(ClipboardManager.class).setPrimaryClip(item);
             Toast.makeText(this, "Code copied", Toast.LENGTH_SHORT).show();
         });
+        linkActions = new LinearLayout(this);
+        linkActions.setVisibility(View.GONE);
+        body.addView(linkActions, -1, -2);
+        extra("My devices", linkActions).setOnClickListener(v -> sendInvitation(true));
+        extra("Share link", linkActions).setOnClickListener(v -> sendInvitation(false));
         qrActions = new LinearLayout(this);
         qrActions.setVisibility(View.GONE);
         body.addView(qrActions, -1, -2);
@@ -339,6 +344,27 @@ public final class MainActivity extends Activity {
         } else ScreenService.message = "Sharing cancelled. Nothing was sent.";
     }
 
+    private void sendInvitation(boolean ownDevices) {
+        ScreenChannel current = ScreenService.active;
+        if (!(current instanceof RemoteBridge) || current.match() != null || !resumed) return;
+        String pin = current.code();
+        if (pin == null) return;
+        String path = pin + "/" + ((RemoteBridge)current).choices();
+        String site = LocalBridge.ORIGIN + "/#screen-";
+        try {
+            if (ownDevices) {
+                String url = site + "device-" + path + "/" + android.net.Uri.encode(Build.MODEL);
+                startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)));
+            } else {
+                Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_TEXT, site + "join-" + path);
+                startActivity(Intent.createChooser(send, "Send to one trusted viewer"));
+            }
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "No compatible app found. Try the QR instead.", Toast.LENGTH_LONG).show();
+        }
+    }
+
     private void exportQr(boolean send) {
         ScreenChannel current = ScreenService.active;
         if (!(current instanceof RemoteBridge) || current.match() != null) return;
@@ -424,6 +450,7 @@ public final class MainActivity extends Activity {
                 info.setPadding(0, dp(waitingForViewer ? 8 : 16), 0, 0);
                 showPairingQr(waitingForViewer ? pin : null);
                 body.setKeepScreenOn(waitingForViewer || check != null);
+                linkActions.setVisibility(waitingForViewer ? View.VISIBLE : View.GONE);
                 qrActions.setVisibility(waitingForViewer ? View.VISIBLE : View.GONE);
                 showNumbers(remote, canChoose);
                 voiceAction.setVisibility(voice ? View.VISIBLE : View.GONE);
@@ -449,8 +476,8 @@ public final class MainActivity extends Activity {
                     title.setText(session.isPaired() ? "Sharing your screen" : pin == null ? "Connecting…" : "Connect a viewer");
                     info.setText(session.isPaired() ? "Switch to the app you chose. This pairing screen is hidden from the viewer. You can stop sharing from the notification."
                         : pin == null ? "Preparing your QR and three numbers…"
-                        : "Ask the viewer to scan or upload the QR. These numbers unlock when they pick one.");
-                    note.setText(session.isPaired() ? "Sharing continues until you stop sharing, lock your phone or the viewer disconnects." : "Only send the QR to someone you trust. Keep your phone unlocked and return here to approve.");
+                        : "Use My devices or Share link to match a number without scanning. QR also works.");
+                    note.setText(session.isPaired() ? "Sharing continues until you stop sharing, lock your phone or the viewer disconnects." : "Invite only someone you trust. Return here and tap the number they picked to start sharing.");
                 } else if (pin != null) {
                     title.setText("Connect this phone");
                     info.setText("Open Muzamil Mir’s AI in Chrome. Tap Live → This phone and enter this code within 2 minutes. Only enter it on muzamil-chat.vercel.app.");
