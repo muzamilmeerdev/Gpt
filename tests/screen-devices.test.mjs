@@ -1,7 +1,9 @@
 import { randomBytes } from "node:crypto";
+import { issueNumberRoom, resolveNumberRoom, searchTopics, validChoices } from "../src/lib/number-pairing.ts";
+import { findScreen } from "../src/lib/find-screen.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { discoverPhones, parseDeviceLink, parseScreenQr, parseViewerLink, screenInvite } from "../src/lib/screen-devices.ts";
+import { parseScreenQr, parseViewerLink, screenInvite } from "../src/lib/screen-devices.ts";
 import { createViewer } from "../src/lib/remote-screen.ts";
 
 test("Screen PNG invitations carry one room, expiry and the sharing phone's key fingerprint", async () => {
@@ -34,73 +36,48 @@ test("Only an invitation and three unique choices can open a number match", () =
   const pin = [randomBytes(16).toString("base64url"), Date.now()+120000, randomBytes(32).toString("base64url")].join(".");
   const digits = "081";
   assert.deepEqual(parseViewerLink(`#screen-join-${pin}/${digits}`), { pin, digits, name:"Android phone" });
-  assert.deepEqual(parseDeviceLink(`#screen-device-${pin}/${digits}/Test%20Phone`), { pin, digits, name:"Test Phone" });
   for (const invalid of ["", "01", "000", "0813", "0-1", "081/extra"]) {
     assert.equal(parseViewerLink(`#screen-join-${pin}/${invalid}`), null);
-    assert.equal(parseDeviceLink(`#screen-device-${pin}/${invalid}/Test`), null);
   }
   assert.equal(parseViewerLink("#screen-join-081"), null);
   assert.equal(parseViewerLink("#screen-join-12345678/081"), null);
-  assert.equal(parseDeviceLink(`#screen-join-${pin}/081`), null);
 });
 
-test("Legacy device links still accept an 8-digit code and a display label", () => {
-  assert.deepEqual(parseDeviceLink("#screen-device-01234567/Example%20Phone"), { pin:"01234567", name:"Example Phone" });
-  assert.equal(parseDeviceLink("#screen-device-01234567/%ZZ"), null);
-  assert.equal(parseDeviceLink("#screen-device-123/Phone"), null);
-  assert.equal(parseDeviceLink("#screen-voice-12345678"), null);
+test("Number rooms are short lived, scoped to all three digits and available across a clock boundary", t => {
+  const key = process.env.ENCRYPTION_KEY;
+  process.env.ENCRYPTION_KEY = randomBytes(32).toString("base64");
+  t.after(() => { if (key === undefined) delete process.env.ENCRYPTION_KEY; else process.env.ENCRYPTION_KEY = key; });
+  const start = 1800000000000 - 100;
+  const { room, channel, digits, ticket } = issueNumberRoom(start);
+  assert.equal(validChoices(digits), true);
+  assert.equal(validChoices("081"), true);
+  for (const bad of ["01","011","444","a12","1234",123,null]) assert.equal(validChoices(bad),false);
+  assert.ok(searchTopics(digits,start + 120000).includes(channel));
+  assert.equal(resolveNumberRoom(digits,ticket,start + 119999),room);
+  assert.equal(resolveNumberRoom(digits,ticket,start + 151000),null);
+  assert.equal(resolveNumberRoom([...digits].reverse().join(""),ticket,start),null);
+  assert.equal(resolveNumberRoom(digits,ticket.slice(0,-1)+"!",start),null);
 });
 
-test("Only another device with the same account keys sees an encrypted announcement", { timeout:5000 }, async t => {
-  const sockets = [];
-  const keys = [0,1,2].map(() => randomBytes(32).toString("base64"));
-  let account = keys;
-  const payloads = [];
+test("Two matching phones cancel number lookup before a room is opened", async t => {
   const socket = globalThis.WebSocket;
-  class Room {
+  let closed = false;
+  globalThis.WebSocket = class {
     static OPEN = 1;
     readyState = 1;
-    constructor() {
-      sockets.push(this);
-      queueMicrotask(() => this.onopen());
+    constructor() { queueMicrotask(() => this.onopen()); }
+    close() { closed = true; }
+    send(raw) {
+      const { topic, event, payload } = JSON.parse(raw);
+      const receive = (event, payload) => queueMicrotask(() => this.onmessage({ data: JSON.stringify({ topic, event, payload }) }));
+      if (event === "phx_join") return receive("phx_reply", {status:"ok"});
+      const offer = { probe:payload.payload.probe, fingerprint:"a".repeat(43), expiresAt:Date.now()+100000 };
+      for (const id of ["a","b"]) receive("broadcast",{event:"found",payload:{...offer,ticket:Date.now()+"."+id.repeat(22)+"."+"b".repeat(43)}});
     }
-    send(data) {
-      const msg = JSON.parse(data);
-      if (msg.event === "phx_join") {
-        const reply = { ...msg, event:"phx_reply", payload:{status:"ok"} };
-        queueMicrotask(() => this.onmessage({data:JSON.stringify(reply)}));
-      } else if (msg.event === "broadcast") {
-        payloads.push(data);
-        for (const client of sockets) if (client !== this) void client.onmessage({data});
-      }
-    }
-    close() { this.readyState = 3; }
-  }
-  globalThis.WebSocket = Room;
+  };
   t.after(() => { globalThis.WebSocket = socket; });
-  t.mock.method(globalThis,"fetch",async url=>url === "/api/live/devices"
-    ? Response.json({topic:"test",keys:account,now:Date.now()})
-    : Response.json({url:"wss://demo.invalid",publishableKey:"demo"}));
-  async function join(phone, update) {
-    const ready = Promise.withResolvers();
-    const stop = discoverPhones(phone,update, state=>state==="online"?ready.resolve():ready.reject(Error(state)));
-    t.after(stop);
-    await ready.promise;
-  }
-  const found = Promise.withResolvers();
-  const other = [];
-  account = keys.map(() => randomBytes(32).toString("base64"));
-  await join(null, list=>other.push(...list));
-  account = [keys[1], keys[0], keys[2]];
-  await join(null,list=>{ if (list.length) found.resolve(list[0]); });
-  account = keys;
-  const phone = {pin:[randomBytes(16).toString("base64url"), Date.now()+120000, randomBytes(32).toString("base64url")].join("."),name:"Demo Android", digits:"027"};
-  await join(phone,()=>{});
-  const match = await found.promise;
-  assert.equal(match.pin, phone.pin);
-  assert.equal(match.name, phone.name);
-  assert.equal(match.digits, phone.digits);
-  assert.ok(payloads.length && payloads.every(data=>!data.includes(phone.pin)&&!data.includes(phone.name)));
-  await new Promise(resolve=>setTimeout(resolve,70));
-  assert.deepEqual(other,[]);
+  t.mock.method(globalThis,"fetch", async url => url === "/api/live/numbers"
+    ? Response.json({channels:["test1","test2"]}) : Response.json({url:"wss://example.invalid",publishableKey:"test"}));
+  await assert.rejects(findScreen("081",new AbortController().signal),/More than one phone/);
+  assert.equal(closed,true);
 });

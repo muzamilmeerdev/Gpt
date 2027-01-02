@@ -53,11 +53,19 @@ type Link = Awaited<ReturnType<Awaited<ReturnType<typeof createViewer>>["exchang
 
 export type ViewerCheck = {
   number: string;
+  words?: string;
   digits: string;
   selected: string;
   confirmed: boolean;
   pick: (digit: string) => void;
 };
+
+function checkWords(number: string) {
+  const colors = "Amber Aqua Blue Coral Gold Green Indigo Ivory Jade Lime Mint Navy Olive Pink Plum Red Rose Ruby Sand Silver Sky Snow Teal Violet".split(" ");
+  const symbols = "Bear Bird Boat Cat Cloud Deer Dove Eagle Fish Fox Hill Horse Kite Lake Leaf Lion Moon Oak Owl Panda Pine Star Sun Tiger".split(" ");
+  const n = Number(number);
+  return colors[Math.floor(n / symbols.length) % colors.length] + " " + symbols[n % symbols.length];
+}
 
 export function connectRemote(
   invite: ScreenInvite, canvas: HTMLCanvasElement, match: (value: ViewerCheck) => void,
@@ -99,7 +107,8 @@ export function connectRemote(
     return sending;
   }
   function showCheck() {
-    if (link && !stopped && !approved && !last) match({ number: invite.fingerprint ? "" : link.number, digits, selected, confirmed, pick });
+    if (link && !stopped && !approved && !last) match({ number: invite.fingerprint ? "" : link.number,
+      words: invite.manual ? checkWords(link.number) : undefined, digits, selected, confirmed, pick });
   }
   function pick(digit: string) {
     if (stopped || approved || last || selected || digit.length !== 1 || !digits.includes(digit)) return;

@@ -6,7 +6,8 @@ import { languages, LIVE_FRAME_LIMIT, type Language, type LiveStep } from "@/lib
 import { speechRecognition, type Recognition } from "./speech";
 import { connectPhone, enablePhoneVoice, type PhoneSession } from "@/lib/android-screen";
 import { connectRemote, type ViewerCheck } from "@/lib/remote-screen";
-import { discoverPhones, screenInvite, type ScreenDevice } from "@/lib/screen-devices";
+import { findScreen } from "@/lib/find-screen";
+import { screenInvite, type ScreenDevice } from "@/lib/screen-devices";
 import { screenApk, screenName, screenVersion } from "@/lib/site";
 import { readScreenQr, ScreenQrScanner } from "./screen-qr-scanner";
 import { ScreenUpdateNotice } from "./screen-update";
@@ -64,6 +65,33 @@ function NumberButtons({ digits, selected = "", pick }: {
 
 type SelectPhone = (device: ScreenDevice, digit?: string) => void;
 
+function NumberEntry({ select }: { select: (digits: string, digit: string) => void }) {
+  const [digits, setDigits] = useState("");
+  const field = useRef<HTMLInputElement>(null);
+  const complete = digits.length === 3 && new Set(digits).size === 3;
+  return <div className="phone-check number-check">
+    <span>{complete ? "Pick one of these numbers" : "Enter the phone’s 3 numbers"}</span>
+    {complete ? <>
+      <NumberButtons digits={digits} pick={digit => select(digits, digit)} />
+      <button type="button" className="phone-back" onClick={() => {
+        setDigits(""); requestAnimationFrame(() => field.current?.focus());
+      }}>Change numbers</button>
+    </> : <>
+      <label className="number-options number-entry" dir="ltr">
+        {[0,1,2].map(i => <span key={i} aria-hidden="true" data-next={i === digits.length}>{digits[i] ?? "–"}</span>)}
+        <input aria-label="Phone’s 3 numbers" ref={field} type="text" inputMode="numeric"
+          autoComplete="off" value={digits} onChange={event => {
+            const value = event.target.value.replace(/\D/g, "").slice(0, 3);
+            setDigits(value);
+            if (value.length === 3 && new Set(value).size < 3) event.target.select();
+          }} />
+      </label>
+      {digits.length === 3 ? <p role="alert">Use three different digits in the order shown.</p>
+        : <p>Tap <b>Connect screen</b> in the Screen app. Type the numbers below the QR from left to right.</p>}
+    </>}
+  </div>;
+}
+
 function NumberInvite({ device, select }: { device: ScreenDevice; select: SelectPhone }) {
   const [expired, setExpired] = useState(false);
   useEffect(() => {
@@ -74,49 +102,13 @@ function NumberInvite({ device, select }: { device: ScreenDevice; select: Select
   if (expired) return <p className="live-error" role="alert">Invitation expired. Ask the phone owner to start again.</p>;
   return <div className="phone-check number-check">
     <span>{device.name}</span>
-    <NumberButtons digits={device.digits!} pick={digit => select(device, digit)} />
+    <NumberButtons digits={device.digits} pick={digit => select(device, digit)} />
     <p>Pick one number and tell the phone owner which one to tap.</p>
   </div>;
 }
 
-function DeviceList({ phone, select, dismiss }: {
-  phone: ScreenDevice | null; select: SelectPhone; dismiss: () => void;
-}) {
-  const [devices, setDevices] = useState<ScreenDevice[]>([]);
-  const [attempt, setAttempt] = useState(phone ? 0 : 1);
-  const [state, setState] = useState<"connecting" | "online" | "expired" | "unavailable">("connecting");
-  useEffect(() => {
-    if (!attempt) return;
-    const stop = discoverPhones(phone, setDevices, setState);
-    window.addEventListener("pagehide", stop);
-    return () => { stop(); window.removeEventListener("pagehide", stop); };
-  }, [phone, attempt]);
-  if (phone) return <>
-    <h3>{!attempt ? "Show this phone?" : state === "online" ? "Your phone is visible" : state === "connecting" ? "Connecting…" : "Discovery ended"}</h3>
-    <div className="device-list"><strong>{phone.name}</strong></div>
-    {!attempt ? <>
-      <p>Show this phone to your other signed-in devices for up to two minutes. You still approve the viewer in the Android app.</p>
-      <button className="live-primary" onClick={() => setAttempt(1)}>Show my phone</button>
-    </> : state === "online" ? <>
-      <p>Leave this page open. On the other device, sign in to this same account, open <strong>Connect another device</strong> and pick a number.</p>
-      <p>Return to <strong>{screenName}</strong> on this phone and tap the number the viewer picked to share.</p>
-    </> : state === "connecting" ? <p>Keep this page open.</p> :
-      <p>Start again in the Android app. You can also use Share link.</p>}
-    <button className="live-secondary" onClick={dismiss}>{attempt && state === "online" ? "Stop listing phone" : "Close"}</button>
-  </>;
-  if (!devices.length) return <>
-    <p>In the Screen app, tap <strong>My devices</strong> → <strong>Show my phone</strong> with this account. The same three numbers will appear here.</p>
-    <p>Different accounts? Open the phone owner’s <strong>Share link</strong> to pick a number.</p>
-    {(state === "unavailable" || state === "expired") &&
-      <button className="phone-back" onClick={() => { setState("connecting"); setAttempt(n => n + 1); }}>Search my devices again</button>}
-  </>;
-  return <>{devices.map(item => item.digits
-    ? <NumberInvite device={item} key={item.pin} select={select} />
-    : <button className="live-primary" key={item.pin} onClick={() => select(item)}>{item.name} · Connect</button>)}</>;
-}
-
-export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null, viewerLink = null, connectOnly = false }: {
-  onDismiss: () => void; voiceLink?: string; deviceLink?: ScreenDevice | null; viewerLink?: ScreenDevice | null; connectOnly?: boolean;
+export function LiveGuide({ onDismiss, voiceLink = "", viewerLink = null, connectOnly = false }: {
+  onDismiss: () => void; voiceLink?: string; viewerLink?: ScreenDevice | null; connectOnly?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const liveView = useRef<HTMLDivElement>(null);
@@ -264,10 +256,11 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null, viewer
 
   function pairAndroid(code = pairCode, initialPick?: { digits: string; digit: string }) {
     if (choosing || source || phone.current) return;
+    const manual = phoneMode === "remote" && !code && !!initialPick;
     const invite = screenInvite(code);
-    if (!invite || (phoneMode !== "remote" && invite.fingerprint)) return;
+    if (!manual && (!invite || (phoneMode !== "remote" && invite.fingerprint))) return;
     setScanning(false);
-    if (invite.expiresAt && invite.expiresAt <= Date.now()) {
+    if (invite?.expiresAt && invite.expiresAt <= Date.now()) {
       setError("This invitation expired. Ask the phone owner to tap Connect screen again.");
       return;
     }
@@ -301,8 +294,20 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null, viewer
       }).catch(() => fail(`Open Voice assistant in ${screenName} on this phone. Check your code and allow local access.`));
     } else if (phoneMode === "remote") {
       if (initialPick) setComparison({ number: "", digits: initialPick.digits, selected: initialPick.digit, confirmed: false, pick: () => {} });
-      phone.current = connectRemote(invite, phonePreview.current!, setComparison, ready, fail, video.current!, setStreaming,
-        () => { if (id === session.current) setWaitingForScreen(true); }, initialPick);
+      const connect = (target: NonNullable<typeof invite>) => {
+        if (id !== session.current) return;
+        pending.current = null;
+        phone.current = connectRemote(target, phonePreview.current!, setComparison, ready, fail, video.current!, setStreaming,
+          () => { if (id === session.current) setWaitingForScreen(true); }, initialPick);
+      };
+      if (invite) connect(invite);
+      else if (initialPick) {
+        const request = new AbortController();
+        pending.current = request;
+        void findScreen(initialPick.digits, request.signal).then(connect).catch(problem => {
+          fail(problem instanceof Error && problem.name === "Error" ? problem.message : "Phone search failed. Try again or scan the QR.");
+        });
+      }
     } else phone.current = connectPhone(pairCode, phonePreview.current!, ready, fail);
   }
 
@@ -576,8 +581,8 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null, viewer
 
         {!source ? (
           <section className={androidSetup ? "live-intro phone-setup" : "live-intro"}>
-            {((deviceLink && !deviceLink.digits) || (androidSetup && phoneMode !== "remote")) && !voiceEnabled && !choosing && !scanning && <ScreenUpdateNotice entry="pairing" />}
-            {deviceLink ? <DeviceList phone={deviceLink} select={() => {}} dismiss={onDismiss} /> : voiceEnabled ? <>
+            {(androidSetup && phoneMode !== "remote") && !voiceEnabled && !choosing && !scanning && <ScreenUpdateNotice entry="pairing" />}
+            {voiceEnabled ? <>
               <h3>Voice is ready</h3>
               <p>Switch to the app you want help with. Pull down the {screenName} notification and tap <strong>Ask</strong>. Close the notification shade and speak.</p>
               <p>You can leave Chrome in Recents. Tap <strong>Pause voice</strong> to stop listening or <strong>Stop sharing</strong> to end the session.</p>
@@ -597,6 +602,7 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null, viewer
               </div> : comparison ? <div className="phone-check number-check">
                 <span>{comparison.selected ? "Waiting for the phone" : "Pick a number"}</span>
                 <NumberButtons digits={comparison.digits} selected={comparison.selected} pick={comparison.pick} />
+                {comparison.words && <p className="number-words">Check both screens say <b>{comparison.words}</b>. If different, cancel.</p>}
                 <p role="status">{comparison.confirmed
                   ? <>Tell the phone owner to tap <b>{comparison.selected}</b> to share their screen.</>
                   : comparison.selected ? "Sending your choice…" : "Choose one number and tell the phone owner which one to tap."}</p>
@@ -606,7 +612,7 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null, viewer
                   {!choosing && <>
                     {!readingQr && (invitation
                       ? <NumberInvite device={invitation} select={selectPhone} />
-                      : <DeviceList phone={null} dismiss={onDismiss} select={selectPhone} />)}
+                      : <NumberEntry select={(digits, digit) => pairAndroid("", { digits, digit })} />)}
                     <div className="qr-alternative">Or use a QR</div>
                     <button className="live-primary" disabled={readingQr} onClick={() => {
                       setError(""); setScanning(true); dialog.current?.scrollTo(0, 0);
@@ -663,7 +669,7 @@ export function LiveGuide({ onDismiss, voiceLink = "", deviceLink = null, viewer
               </div>
             </>}
             {!androidSetup && error && <p className="live-error" role="alert">{error}</p>}
-            <p className="live-note">{voiceEnabled || (androidSetup && phoneMode === "voice") ? `When you ask, Android handles speech and ${screenName} sends a screen image and your words to Groq.` : deviceLink || (androidSetup && phoneMode === "remote") ? "View only. Connect with someone you trust. Direct video can reveal your IP address to the other device." : "Questions and Auto guide send images and context to Groq. Hide sensitive details before sharing."}</p>
+            <p className="live-note">{voiceEnabled || (androidSetup && phoneMode === "voice") ? `When you ask, Android handles speech and ${screenName} sends a screen image and your words to Groq.` : (androidSetup && phoneMode === "remote") ? "View only. Connect with someone you trust. Direct video can reveal your IP address to the other device." : "Questions and Auto guide send images and context to Groq. Hide sensitive details before sharing."}</p>
           </section>
         ) : viewing ? (
           <section className="live-guide">

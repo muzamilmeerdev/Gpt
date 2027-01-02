@@ -19,10 +19,14 @@ final class RemoteBridge implements ScreenChannel {
     private final Runnable onPair, onStop;
     private final SecureRandom rng = new SecureRandom();
     private final String room = newRoom();
-    private final String choices = drawChoices();
+    private String choices = drawChoices();
     private volatile char selected;
     private volatile boolean mismatched;
-    private final String topic = "realtime:zilmivo-v2-" + room;
+    private final String qrTopic = "realtime:zilmivo-v2-" + room;
+    private String topic = qrTopic, numberTopic, lookupTopic, ticket;
+    private boolean numberJoined, lookupJoined;
+    private long lastProbe;
+    private volatile boolean numeric;
     private final ScheduledExecutorService loop = Executors.newSingleThreadScheduledExecutor();
     private volatile long start = System.nanoTime();
     private volatile long lastContact = start;
@@ -61,6 +65,13 @@ final class RemoteBridge implements ScreenChannel {
         return digits.toString();
     }
     String choices() { return choices; }
+    String verification() {
+        if (!numeric || number == null) return "";
+        String[] colors = "Amber Aqua Blue Coral Gold Green Indigo Ivory Jade Lime Mint Navy Olive Pink Plum Red Rose Ruby Sand Silver Sky Snow Teal Violet".split(" ");
+        String[] symbols = "Bear Bird Boat Cat Cloud Deer Dove Eagle Fish Fox Hill Horse Kite Lake Leaf Lion Moon Oak Owl Panda Pine Star Sun Tiger".split(" ");
+        int value = Integer.parseInt(number);
+        return colors[(value / symbols.length) % colors.length] + " " + symbols[value % symbols.length];
+    }
     boolean canChoose() { return selected != 0 && !approved && !expired(); }
     boolean mismatched() { return mismatched; }
     public boolean isPaired() { return approved && !closing && !closed; }
@@ -91,13 +102,29 @@ final class RemoteBridge implements ScreenChannel {
                 http.setConnectTimeout(8000);
                 http.setReadTimeout(8000);
                 http.setInstanceFollowRedirects(false);
+                http.setRequestProperty("X-Screen-Numbers", "1");
                 JSONObject config;
                 try (BufferedReader in = new BufferedReader(new InputStreamReader(http.getInputStream(), UTF_8))) {
                     config = new JSONObject(in.readLine());
                 } finally { http.disconnect(); }
+                configureNumbers(config.optJSONObject("numbers"));
                 connect(config.getString("url"), config.getString("publishableKey"));
             } catch (Exception error) { failed(); }
         });
+    }
+
+    void configureNumbers(JSONObject fields) {
+        if (fields == null) return;
+        String digits = fields.optString("digits"), channel = fields.optString("channel");
+        String token = fields.optString("ticket"), session = fields.optString("room");
+        if (!digits.matches("[0-9]{3}") || digits.charAt(0) == digits.charAt(1)
+                || digits.charAt(0) == digits.charAt(2) || digits.charAt(1) == digits.charAt(2)
+                || !channel.matches("[A-Za-z0-9_-]{43}") || !session.matches("[A-Za-z0-9_-]{22}")
+                || !token.matches("[0-9]{13}[.][A-Za-z0-9_-]{22}[.][A-Za-z0-9_-]{43}")) return;
+        choices = digits;
+        numberTopic = "realtime:zilmivo-v2-" + session;
+        lookupTopic = "realtime:zilmivo-lookup-" + channel;
+        ticket = token;
     }
 
     void connect(String endpoint, String publishable) throws Exception {
@@ -117,7 +144,12 @@ final class RemoteBridge implements ScreenChannel {
                 enqueue(() -> {
                     try {
                         JSONObject config = new JSONObject("{\"broadcast\":{\"ack\":false,\"self\":false},\"presence\":{\"enabled\":false},\"postgres_changes\":[],\"private\":false}");
-                        emit("phx_join", new JSONObject().put("config", config));
+                        JSONObject join = new JSONObject().put("config", config);
+                        emit("phx_join", join);
+                        if (lookupTopic != null) {
+                            emitTo(numberTopic, "phx_join", join);
+                            emitTo(lookupTopic, "phx_join", join);
+                        }
                     } catch (Exception e) { failed(); }
                 });
             }
@@ -141,8 +173,11 @@ final class RemoteBridge implements ScreenChannel {
         onStop.run();
     }
     private void emit(String event, JSONObject payload) throws Exception {
+        emitTo(topic, event, payload);
+    }
+    private void emitTo(String destination, String event, JSONObject payload) throws Exception {
         if (closed) return;
-        socket.send(new JSONObject().put("topic", event.equals("heartbeat") ? "phoenix" : topic)
+        socket.send(new JSONObject().put("topic", event.equals("heartbeat") ? "phoenix" : destination)
             .put("event", event).put("payload", payload).put("ref", String.valueOf(++ref)).toString());
     }
     private void publish(String kind, JSONObject data) throws Exception {
@@ -151,9 +186,13 @@ final class RemoteBridge implements ScreenChannel {
     private void handle(String raw) {
         try {
             JSONObject message = new JSONObject(raw);
-            if (!topic.equals(message.optString("topic")) || closing || closed) return;
+            String source = message.optString("topic");
+            if (closing || closed || (peer != null && !topic.equals(source))) return;
+            if (!source.equals(qrTopic) && !source.equals(numberTopic) && !source.equals(lookupTopic)) return;
             JSONObject body = message.getJSONObject("payload");
             if (message.optString("event").equals("phx_reply")) {
+                if (source.equals(numberTopic)) { numberJoined = "ok".equals(body.optString("status")); return; }
+                if (source.equals(lookupTopic)) { lookupJoined = "ok".equals(body.optString("status")); return; }
                 if (!"ok".equals(body.optString("status"))) { failed(); return; }
                 if (!joined) {
                     start = System.nanoTime();
@@ -165,9 +204,27 @@ final class RemoteBridge implements ScreenChannel {
             if (!joined || expired() || !"broadcast".equals(message.optString("event"))) return;
             JSONObject data = body.getJSONObject("payload");
             String kind = body.getString("event");
+            if (source.equals(lookupTopic)) {
+                String probe = data.optString("probe");
+                long now = System.nanoTime();
+                if (peer != null || !numberJoined || !lookupJoined || !kind.equals("find")
+                        || !probe.matches("[a-f0-9-]{36}") || now - lastProbe < 250_000_000L) return;
+                lastProbe = now;
+                // Only the temporary lookup ticket and public fingerprint travel here.
+                // The QR invitation and all video stay on separate channels.
+                JSONObject answer = new JSONObject().put("probe", probe).put("ticket", ticket)
+                    .put("fingerprint", fingerprint).put("expiresAt", Long.parseLong(invite.split("[.]")[1]));
+                emitTo(lookupTopic, "broadcast", new JSONObject().put("type","broadcast")
+                    .put("event", "found").put("payload", answer));
+                return;
+            }
             if (kind.equals("knock") && !approved) {
                 String viewer = data.getString("key");
-                if (peer == null) exchange(viewer);
+                if (peer == null) {
+                    topic = source;
+                    numeric = source.equals(numberTopic);
+                    exchange(viewer);
+                }
                 if (viewer.equals(peer)) publish("hello", new JSONObject().put("key", publicKey)
                         .put("to", viewer).put("numberMatch", true));
             } else if (kind.equals("control") && receiveKey != null) {
