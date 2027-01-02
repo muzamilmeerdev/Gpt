@@ -1,6 +1,32 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { parseScreenQr } from "@/lib/screen-devices";
 
+// Decode the selected image locally. It never enters the chat attachment flow.
+export async function readScreenQr(file: File) {
+  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || !file.size || file.size > 10 * 1024 * 1024) {
+    throw Error("Choose a PNG, JPG or WebP image under 10 MB.");
+  }
+  const image = await createImageBitmap(file).catch(() => null);
+  if (!image) throw Error("Couldn’t open the image. Try the PNG saved by the Screen app.");
+  const canvas = document.createElement("canvas");
+  try {
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) throw Error("Image reading is unavailable. Try Scan QR.");
+    const { default: decode } = await import("jsqr");
+    const scale = Math.min(1, 1440 / Math.max(image.width, image.height));
+    const w = canvas.width = Math.max(1, Math.round(image.width * scale));
+    const h = canvas.height = Math.max(1, Math.round(image.height * scale));
+    context.drawImage(image, 0, 0, w, h);
+    const result = decode(context.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: "dontInvert" });
+    const code = result && parseScreenQr(result.data);
+    if (!code) throw Error("No Screen QR found. Choose the full QR image from the sharing phone.");
+    return code;
+  } finally {
+    image.close();
+    canvas.width = canvas.height = 0;
+  }
+}
+
 export function ScreenQrScanner({ onCode, onClose }: {
   onCode: (pin: string) => void;
   onClose: (reason: string) => void;
@@ -17,7 +43,7 @@ export function ScreenQrScanner({ onCode, onClose }: {
     let camera: MediaStream | undefined;
     let timer: number | undefined;
     let stopped = false;
-    const timeout = window.setTimeout(() => fail("Scan timed out. Try again or enter the code."), 90000);
+    const timeout = window.setTimeout(() => fail("Scan timed out. Try again or upload a new QR."), 120000);
 
     function stop() {
       stopped = true;
@@ -42,7 +68,7 @@ export function ScreenQrScanner({ onCode, onClose }: {
 
     async function start() {
       if (!context || !navigator.mediaDevices?.getUserMedia || !window.isSecureContext) {
-        return fail("Camera unavailable. Enter the 8-digit code instead.");
+        return fail("Camera unavailable. Upload the QR image instead.");
       }
       // Load the decoder only after Scan QR is selected. Frames stay in this component.
       const { default: decode } = await import("jsqr");
@@ -55,7 +81,7 @@ export function ScreenQrScanner({ onCode, onClose }: {
         return;
       }
       camera = stream;
-      stream.getVideoTracks()[0].onended = () => fail("Camera stopped. Try again or enter the code.");
+      stream.getVideoTracks()[0].onended = () => fail("Camera stopped. Try again or upload the QR.");
       video.srcObject = stream;
       await video.play();
       if (stopped) return;
@@ -84,15 +110,15 @@ export function ScreenQrScanner({ onCode, onClose }: {
             }
           }
         } catch {
-          return fail("Couldn’t read the camera. Enter the 8-digit code instead.");
+          return fail("Couldn’t read the camera. Upload the QR image instead.");
         }
         timer = window.setTimeout(read, 170);
       };
       read();
     }
     void start().catch(error => fail(error?.name === "NotAllowedError"
-      ? "Camera access is off. Allow it to scan or enter the 8-digit code."
-      : "Couldn’t open the camera. Try again or enter the 8-digit code."));
+      ? "Camera access is off. Allow it to scan or upload the QR image."
+      : "Couldn’t open the camera. Try again or upload the QR image."));
     return stop;
   }, []);
 

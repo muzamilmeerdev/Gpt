@@ -2,14 +2,15 @@ package app.zilmivo.screen;
 
 import io.nayuki.qrcodegen.QrCode;
 
-/** A local, non-URL representation of the existing temporary remote code. */
+/** One non-URL invitation, rendered identically for the display and PNG exports. */
 final class PairingQr {
     final int size;
     final int[] pixels;
 
     PairingQr(String pin, int maxPixels) {
-        if (!pin.matches("[0-9]{8}")) throw new IllegalArgumentException("Invalid pairing code");
-        QrCode qr = QrCode.encodeText("ZILMIVO:SCREEN:1:" + pin, QrCode.Ecc.MEDIUM);
+        if (!pin.matches("[A-Za-z0-9_-]{22}[.][0-9]{13}[.][A-Za-z0-9_-]{43}"))
+            throw new IllegalArgumentException("Invalid invitation");
+        QrCode qr = QrCode.encodeText("ZILMIVO:SCREEN:2:" + pin, QrCode.Ecc.MEDIUM);
         // Four white modules on every edge. Each module occupies whole pixels.
         int modules = qr.size + 8;
         int scale = Math.max(1, maxPixels / modules);

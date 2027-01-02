@@ -98,8 +98,8 @@ public final class ScreenService extends Service {
             if ("remote".equals(mode)) {
                 RemoteBridge online = new RemoteBridge(paired, () -> main.post(() -> {
                     message = bridge instanceof RemoteBridge && ((RemoteBridge)bridge).mismatched()
-                        ? "The numbers didn’t match. Nothing was shared. Start again with a new code."
-                        : "Sharing ended. Tap Connect screen to get a new code.";
+                        ? "The numbers didn’t match. Nothing was shared. Start again with a new QR."
+                        : "Sharing ended. Tap Connect screen to get a new QR.";
                     stopSelf();
                 }));
                 bridge = online;
@@ -148,7 +148,7 @@ public final class ScreenService extends Service {
             configure(size.x, size.y);
             if (voice != null) voiceStatus("Open another app and tap Ask here to speak.");
             else getSystemService(NotificationManager.class).notify(71,
-                notification(bridge.remote() ? "Sharing with viewer " + bridge.match() + " · View only" : "Sharing with Chrome on this phone"));
+                notification(bridge.remote() ? "Sharing with one viewer · View only" : "Sharing with Chrome on this phone"));
         } catch (RuntimeException error) {
             message = "Couldn’t read that screen. Start a new session and choose another app.";
             stopSelf();

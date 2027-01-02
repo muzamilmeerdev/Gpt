@@ -1,7 +1,24 @@
 import { randomBytes } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { discoverPhones, parseDeviceLink, parseScreenQr } from "../src/lib/screen-devices.ts";
+import { discoverPhones, parseDeviceLink, parseScreenQr, screenInvite } from "../src/lib/screen-devices.ts";
+import { createViewer } from "../src/lib/remote-screen.ts";
+
+test("Screen PNG invitations carry one room, expiry and the sharing phone's key fingerprint", async () => {
+  const room = randomBytes(16).toString("base64url");
+  const phone = await createViewer(room);
+  const viewer = await createViewer(room);
+  const hash = await crypto.subtle.digest("SHA-256", Buffer.from(phone.publicKey, "base64"));
+  const fingerprint = Buffer.from(hash).toString("base64url");
+  const expiresAt = Date.now() + 120000;
+  const qr = "ZILMIVO:SCREEN:2:" + [room, expiresAt, fingerprint].join(".");
+  assert.deepEqual(screenInvite(parseScreenQr(qr)), {room, expiresAt, fingerprint});
+  assert.equal(parseScreenQr(qr + "x"), null);
+  assert.equal(parseScreenQr(qr.replace(room, "invalid")), null);
+  assert.equal(parseScreenQr(qr.replace(String(expiresAt), "0000000000000")), null);
+  await assert.rejects(viewer.exchange(viewer.publicKey, fingerprint), /does not match/);
+  assert.ok(await viewer.exchange(phone.publicKey, fingerprint));
+});
 
 test("Only Zilmivo Screen remote QR codes are accepted, including leading zeroes", () => {
   assert.equal(parseScreenQr("ZILMIVO:SCREEN:1:01234567"), "01234567");

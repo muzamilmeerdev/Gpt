@@ -1,3 +1,5 @@
+import type { ScreenInvite } from "./screen-devices";
+
 // Only public keys and authenticated ciphertext cross the Realtime channel.
 // Each attempt generates a fresh P-256 key pair. Each direction has its own key.
 const encode = (value: string) => new TextEncoder().encode(value);
@@ -10,8 +12,13 @@ export async function createViewer(topic: string) {
   const publicKey = base64(await subtle.exportKey("spki", pair.publicKey));
   let received = 0;
   let sent = 0;
-  async function exchange(remote: string) {
-    const peer = await subtle.importKey("spki", decode(remote), { name: "ECDH", namedCurve: "P-256" }, false, []);
+  async function exchange(remote: string, fingerprint = "") {
+    const encoded = decode(remote);
+    if (fingerprint) {
+      const digest = base64(await subtle.digest("SHA-256", encoded)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+      if (digest !== fingerprint) throw Error("The phone does not match this QR.");
+    }
+    const peer = await subtle.importKey("spki", encoded, { name: "ECDH", namedCurve: "P-256" }, false, []);
     const shared = await subtle.deriveBits({ name: "ECDH", public: peer }, pair.privateKey, 256);
     const root = await subtle.importKey("raw", shared, "HKDF", false, ["deriveBits"]);
     const derive = (info: string) => subtle.deriveBits({ name: "HKDF", salt: encode(topic), info: encode(info), hash: "SHA-256" }, root, 256);
@@ -53,12 +60,12 @@ export type ViewerCheck = {
 };
 
 export function connectRemote(
-  pin: string, canvas: HTMLCanvasElement, match: (value: ViewerCheck) => void,
+  invite: ScreenInvite, canvas: HTMLCanvasElement, match: (value: ViewerCheck) => void,
   onReady: () => void, onEnd: (reason: string) => void,
   video?: HTMLVideoElement, onVideo?: (streaming: boolean) => void,
   onWaitingForScreen?: () => void,
 ) {
-  const topic = "realtime:zilmivo-v2-" + pin;
+  const topic = "realtime:zilmivo-v2-" + invite.room;
   const started = Date.now();
   let last = 0, ref = 0, tick = 0;
   let stopped = false, joined = false, exchanging = false;
@@ -91,7 +98,7 @@ export function connectRemote(
     return sending;
   }
   function showCheck() {
-    if (link && !stopped && !approved && !last) match({ number: link.number, digits, selected, confirmed, pick });
+    if (link && !stopped && !approved && !last) match({ number: invite.fingerprint ? "" : link.number, digits, selected, confirmed, pick });
   }
   function pick(digit: string) {
     if (stopped || approved || last || selected || digit.length !== 1 || !digits.includes(digit)) return;
@@ -191,7 +198,7 @@ export function connectRemote(
       void link.seal("stop").then(packet => publish("control", { packet })).catch(() => {}).finally(() => socket?.close());
     } else socket?.close();
   }
-  function end(reason = "Sharing ended. Reconnect using a new code.") {
+  function end(reason = "Sharing ended. Reconnect using a new QR.") {
     if (stopped) return;
     stop();
     onEnd(reason);
@@ -201,10 +208,10 @@ export function connectRemote(
     if (data[0] === 123) return signal(data);
     if (data.byteLength < 20) {
       const command = new TextDecoder().decode(data);
-      if (command === "mismatch") return end("The numbers didn’t match. Nothing was shared. Connect again using a new code.");
+      if (command === "mismatch") return end("The numbers didn’t match. Nothing was shared. Connect again using a new QR.");
       if (!digits && /^choices:[0-9]{3}$/.test(command)) {
         const choices = command.slice(8);
-        if (new Set(choices).size !== 3) return end("Invalid numbers. Reconnect using a new code.");
+        if (new Set(choices).size !== 3) return end("Invalid numbers. Reconnect using a new QR.");
         digits = choices;
         showCheck();
       } else if (selected && command === "picked:" + selected) {
@@ -212,7 +219,7 @@ export function connectRemote(
         showCheck();
       }
       // A legacy 3.5 app-only connection never produces screen frames.
-      if (command === "app:paired" && !last) return end("Update Screen on the sharing phone, tap Connect screen and pair with the new code.");
+      if (command === "app:paired" && !last) return end("Update Screen on the sharing phone, tap Connect screen and pair with the new QR.");
       if (command === "stop") end();
       if (command === "fallback") closeVideo();
       if (command === "live") {
@@ -236,7 +243,7 @@ export function connectRemote(
   }
   async function connect() {
     const config = await fetch("/api/live/link", { cache: "no-store", signal: AbortSignal.timeout(10000) });
-    if (!config.ok || !/^\d{8}$/.test(pin)) throw Error();
+    if (!config.ok) throw Error();
     const { url, publishableKey } = await config.json();
     const viewer = await createViewer(topic);
     if (stopped) return;
@@ -261,12 +268,15 @@ export function connectRemote(
         if (event === "hello" && payload.to === viewer.publicKey && !link && !exchanging) {
           exchanging = true;
           try {
-            link = await viewer.exchange(payload.key);
+            link = await viewer.exchange(payload.key, invite.fingerprint);
+            if (stopped) return;
+            if (!invite.fingerprint && payload.numberMatch !== true) {
+              return end("This older phone needs an update. Install the latest Screen app and share a new QR.");
+            }
             if (canStream) await control("video");
             await control("ready");
-            if (stopped) return;
-            // Screen through 3.7 uses the six-digit comparison and its own Allow prompt.
-            if (payload.numberMatch !== true && !digits) showCheck();
+          } catch {
+            end("Couldn’t verify the phone. Ask for a new QR.");
           } finally { exchanging = false; }
         } else if (event === "screen" && link) {
           const active = link;
@@ -278,9 +288,12 @@ export function connectRemote(
     };
     timer = setInterval(() => {
       if (stopped) return;
-      if (!last && Date.now() - started > 100000) return end(approved
+      if (!last && !approved && invite.expiresAt && Date.now() >= invite.expiresAt) {
+        return end("This QR expired. Ask the phone owner to tap Connect screen for a new QR.");
+      }
+      if (!last && Date.now() - started > 120000) return end(approved
         ? "No screen appeared. Choose the app you want to share, then switch to it after approval."
-        : "Connection timed out. Tap Connect screen on the phone and try the new code.");
+        : "Connection timed out. Tap Connect screen on the phone and try the new QR.");
       if (last && Date.now() - last > 16000) return end("The phone disconnected.");
       if (++tick % 7 === 0) emit("heartbeat", {});
       if (link) void control("ready");

@@ -16,8 +16,9 @@ public final class MainActivity extends Activity {
     private LinearLayout body;
     private TextView title, info, code, note, connectionStatus;
     private ImageView pairingQr;
-    private Button action, copy, voiceAction, discover, more;
-    private LinearLayout numberRow;
+    private Button action, copy, voiceAction, more, download, share;
+    private LinearLayout numberRow, qrActions;
+    private final QrDownload qrDownload = new QrDownload();
     private boolean resumed, checking;
     private AlertDialog updateDialog;
     private long installed;
@@ -39,6 +40,10 @@ public final class MainActivity extends Activity {
     }
 
     private Button extra(String label) {
+        return extra(label, body);
+    }
+
+    private Button extra(String label, LinearLayout parent) {
         Button button = new Button(this);
         button.setText(label);
         button.setAllCaps(false);
@@ -47,9 +52,11 @@ public final class MainActivity extends Activity {
         bg.setColor(0xff233854);
         bg.setCornerRadius(dp(13));
         button.setBackground(bg);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        LinearLayout.LayoutParams p = parent == body ? new LinearLayout.LayoutParams(-1, -2)
+            : new LinearLayout.LayoutParams(0, -2, 1);
+        if (parent != body && parent.getChildCount() > 0) p.setMarginStart(dp(10));
         p.topMargin = dp(12);
-        body.addView(button,p);
+        parent.addView(button,p);
         return button;
     }
 
@@ -132,7 +139,7 @@ public final class MainActivity extends Activity {
         title = text(27, true, Color.WHITE, 28);
         info = text(16, false, 0xffd6deed, 16);
         pairingQr = new ImageView(this);
-        pairingQr.setContentDescription("Screen pairing QR. The same code is below.");
+        pairingQr.setContentDescription("Scan this QR to request screen sharing");
         pairingQr.setVisibility(View.GONE);
         LinearLayout.LayoutParams qrLayout = new LinearLayout.LayoutParams(-2, -2);
         qrLayout.gravity = Gravity.CENTER_HORIZONTAL;
@@ -153,7 +160,7 @@ public final class MainActivity extends Activity {
         copy.setOnClickListener(v -> {
             ScreenChannel session = ScreenService.active;
             String pin = session == null ? null : session.code();
-            if (pin == null) return;
+            if (pin == null || session.remote()) return;
             ClipData item = ClipData.newPlainText(getTitle() + " pairing", pin);
             PersistableBundle flags = new PersistableBundle();
             flags.putBoolean("android.content.extra.IS_SENSITIVE", true);
@@ -161,16 +168,13 @@ public final class MainActivity extends Activity {
             getSystemService(ClipboardManager.class).setPrimaryClip(item);
             Toast.makeText(this, "Code copied", Toast.LENGTH_SHORT).show();
         });
-        discover = extra("Show on my devices");
-        discover.setOnClickListener(v -> {
-            ScreenChannel session = ScreenService.active;
-            String pin = session == null ? null : session.code();
-            if (pin == null || !session.remote() || session.match() != null) return;
-            String name = android.net.Uri.encode(Build.MODEL);
-            Intent link = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(LocalBridge.ORIGIN + "/#screen-device-" + pin + "/" + name));
-            try { startActivity(link.setPackage("com.android.chrome")); }
-            catch (ActivityNotFoundException e) { Toast.makeText(this, "Enter this code on the other device instead.",Toast.LENGTH_LONG).show(); }
-        });
+        qrActions = new LinearLayout(this);
+        qrActions.setVisibility(View.GONE);
+        body.addView(qrActions, -1, -2);
+        download = extra("Download QR", qrActions);
+        share = extra("Share QR", qrActions);
+        download.setOnClickListener(v -> exportQr(false));
+        share.setOnClickListener(v -> exportQr(true));
         voiceAction = extra("");
         voiceAction.setOnClickListener(v -> {
             ScreenChannel session = ScreenService.active;
@@ -335,6 +339,40 @@ public final class MainActivity extends Activity {
         } else ScreenService.message = "Sharing cancelled. Nothing was sent.";
     }
 
+    private void exportQr(boolean send) {
+        ScreenChannel current = ScreenService.active;
+        if (!(current instanceof RemoteBridge) || current.match() != null) return;
+        String invite = current.code();
+        if (invite == null) return;
+        download.setEnabled(false);
+        share.setEnabled(false);
+        new Thread(() -> {
+            android.net.Uri result = null;
+            try { result = qrDownload.save(getContentResolver(), invite); }
+            catch (java.io.IOException | RuntimeException ignored) {}
+            android.net.Uri file = result;
+            handler.post(() -> {
+                if (isDestroyed() || isFinishing()) return;
+                download.setEnabled(true);
+                share.setEnabled(true);
+                if (file == null) {
+                    Toast.makeText(this, "Couldn’t save the QR. Check available storage and try again.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (ScreenService.active != current || current.match() != null || !invite.equals(current.code())) return;
+                if (send && resumed) {
+                    Intent intent = new Intent(Intent.ACTION_SEND).setType("image/png")
+                        .putExtra(Intent.EXTRA_STREAM, file)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    intent.setClipData(ClipData.newUri(getContentResolver(), "Screen QR", file));
+                    try { startActivity(Intent.createChooser(intent, "Share QR")); return; }
+                    catch (ActivityNotFoundException ignored) {}
+                }
+                Toast.makeText(this, "QR saved in Downloads", Toast.LENGTH_SHORT).show();
+            });
+        }, "SaveScreenQR").start();
+    }
+
     private void showPairingQr(String pin) {
         if (pin == null) {
             pairingQr.setImageDrawable(null);
@@ -374,28 +412,28 @@ public final class MainActivity extends Activity {
             String state = active + "/" + pin + "/" + starting + "/" + waiting + ScreenService.message + selected + check + canChoose + ScreenService.voiceInfo + ScreenService.speaking;
             if (!state.equals(previous)) {
                 previous = state;
-                code.setVisibility(pin != null || check != null ? View.VISIBLE : View.GONE);
-                code.setTextSize(check != null ? 15 : 32);
-                code.setText(check != null ? "Session ID  " + check : pin != null ? pin.substring(0,4) + " " + pin.substring(4) : "");
-                copy.setVisibility(pin != null && check == null ? View.VISIBLE : View.GONE);
+                boolean localCode = pin != null && !session.remote();
+                code.setVisibility(localCode ? View.VISIBLE : View.GONE);
+                code.setText(localCode ? pin.substring(0,4) + " " + pin.substring(4) : "");
+                copy.setVisibility(localCode ? View.VISIBLE : View.GONE);
                 boolean waitingForViewer = pin != null && check == null && session.remote();
                 showPairingQr(waitingForViewer ? pin : null);
-                code.setGravity(waitingForViewer || check != null ? Gravity.CENTER : Gravity.START);
-                discover.setVisibility(waitingForViewer ? View.VISIBLE : View.GONE);
+                body.setKeepScreenOn(waitingForViewer || check != null);
+                qrActions.setVisibility(waitingForViewer ? View.VISIBLE : View.GONE);
                 showNumbers(remote, canChoose);
                 voiceAction.setVisibility(voice ? View.VISIBLE : View.GONE);
                 voiceAction.setText(pin != null ? "Enable in Chrome" : ScreenService.speaking ? "Pause voice" : "Ask by voice");
                 more.setVisibility(active || starting || waiting ? View.GONE : View.VISIBLE);
                 if (!active) {
                     title.setText("Share your screen");
-                    info.setText("Show one app or your screen on a laptop or another phone. Choose what to share, then return here for your QR and code.");
+                    info.setText("Show one app or your screen on a laptop or another phone. Choose what to share, then return here for your QR.");
                     note.setText(ScreenService.message.isEmpty()
                         ? "View only. Approve someone you trust. They may see your IP and save what you share."
                         : ScreenService.message);
                 } else if (check != null) {
                     title.setText(canChoose ? "Tap to share your screen" : "Waiting for the viewer");
                     info.setText(canChoose
-                        ? "Check that the session IDs match. Tap the number your viewer tells you to start sharing. A wrong tap cancels the request."
+                        ? "Tap the number your viewer tells you to start sharing. A wrong tap cancels the request."
                         : "The viewer will pick a number on the website and tell you which one to tap. If they see no circles, ask them to refresh and reconnect.");
                     note.setText("Only share with someone you trust. They can see and record your screen.");
                 } else if (voice) {
@@ -403,10 +441,10 @@ public final class MainActivity extends Activity {
                     info.setText(pin == null ? ScreenService.voiceInfo : "Tap Enable in Chrome. Sign in and confirm on this phone. You can then leave Chrome in Recents.");
                     note.setText("Ask from the notification. Voice pauses after silence, three answers or one minute. Tap Ask again to resume.");
                 } else if (session.remote()) {
-                    title.setText(session.isPaired() ? "Sharing with " + session.match() : pin == null ? "Connecting…" : "Connect a viewer");
+                    title.setText(session.isPaired() ? "Sharing your screen" : pin == null ? "Connecting…" : "Connect a viewer");
                     info.setText(session.isPaired() ? "Switch to the app you chose. This pairing screen is hidden from the viewer. You can stop sharing from the notification."
-                        : "On the other phone or laptop, open Connect another device on the website. Scan this QR or enter the 8 digits.");
-                    note.setText(session.isPaired() ? "Sharing continues until you stop sharing, lock your phone or the viewer disconnects." : "Only show the QR or code to the person you want to connect.");
+                        : "Scan this QR on the website or send it to your viewer for upload. Return here to approve them.");
+                    note.setText(session.isPaired() ? "Sharing continues until you stop sharing, lock your phone or the viewer disconnects." : "Both buttons save the QR in Downloads. Send it only to someone you trust. Keep your phone unlocked.");
                 } else if (pin != null) {
                     title.setText("Connect this phone");
                     info.setText("Open Muzamil Mir’s AI in Chrome. Tap Live → This phone and enter this code within 2 minutes. Only enter it on muzamil-chat.vercel.app.");

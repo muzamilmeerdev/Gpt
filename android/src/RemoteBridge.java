@@ -18,14 +18,16 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 final class RemoteBridge implements ScreenChannel {
     private final Runnable onPair, onStop;
     private final SecureRandom rng = new SecureRandom();
-    private final String pin = String.format(Locale.ROOT, "%08d", rng.nextInt(100_000_000));
+    private final String room = newRoom();
     private final String choices = drawChoices();
     private volatile char selected;
     private volatile boolean mismatched;
-    private final String topic = "realtime:zilmivo-v2-" + pin;
+    private final String topic = "realtime:zilmivo-v2-" + room;
     private final ScheduledExecutorService loop = Executors.newSingleThreadScheduledExecutor();
-    private final long start = System.nanoTime();
+    private volatile long start = System.nanoTime();
     private volatile long lastContact = start;
+    private String invite, fingerprint;
+    private KeyPair mine;
     private volatile boolean joined, ready, approved, closing, closed;
     private volatile boolean wantsVideo, playing;
     private volatile java.util.function.Consumer<String> receiveVideo;
@@ -42,7 +44,12 @@ final class RemoteBridge implements ScreenChannel {
         this.onPair = onPair;
         this.onStop = onStop;
     }
-    public String code() { return !joined || approved || closing || closed ? null : pin; }
+    private String newRoom() {
+        byte[] bytes = new byte[16];
+        rng.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+    public String code() { return !joined || approved || expired() ? null : invite; }
     public boolean remote() { return true; }
     public String match() { return number; }
     private String drawChoices() {
@@ -97,6 +104,14 @@ final class RemoteBridge implements ScreenChannel {
         if (!endpoint.matches("wss://[a-z0-9]+\\.supabase\\.co/realtime/v1/websocket") ||
                 !publishable.matches("sb_publishable_[a-zA-Z0-9_-]+")) throw new IOException();
         if (closing || closed) return;
+        // Bind the QR to this phone's ephemeral key before anyone can join.
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
+        generator.initialize(new ECGenParameterSpec("secp256r1"));
+        mine = generator.generateKeyPair();
+        byte[] encoded = mine.getPublic().getEncoded();
+        publicKey = Base64.getEncoder().encodeToString(encoded);
+        fingerprint = Base64.getUrlEncoder().withoutPadding().encodeToString(
+                MessageDigest.getInstance("SHA-256").digest(encoded));
         socket = new WebSocketClient(new URI(endpoint + "?apikey=" + publishable + "&vsn=1.0.0")) {
             @Override public void onOpen(ServerHandshake handshake) {
                 enqueue(() -> {
@@ -139,10 +154,15 @@ final class RemoteBridge implements ScreenChannel {
             if (!topic.equals(message.optString("topic")) || closing || closed) return;
             JSONObject body = message.getJSONObject("payload");
             if (message.optString("event").equals("phx_reply")) {
-                if ("ok".equals(body.optString("status"))) joined = true; else failed();
+                if (!"ok".equals(body.optString("status"))) { failed(); return; }
+                if (!joined) {
+                    start = System.nanoTime();
+                    invite = room + "." + (System.currentTimeMillis() + PAIRING_SECONDS * 1000L) + "." + fingerprint;
+                    joined = true;
+                }
                 return;
             }
-            if (!joined || !"broadcast".equals(message.optString("event"))) return;
+            if (!joined || expired() || !"broadcast".equals(message.optString("event"))) return;
             JSONObject data = body.getJSONObject("payload");
             String kind = body.getString("event");
             if (kind.equals("knock") && !approved) {
@@ -185,9 +205,6 @@ final class RemoteBridge implements ScreenChannel {
     private void exchange(String viewer) throws GeneralSecurityException {
         KeyFactory keys = KeyFactory.getInstance("EC");
         PublicKey peerKey = keys.generatePublic(new X509EncodedKeySpec(Base64.getDecoder().decode(viewer)));
-        KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
-        generator.initialize(new ECGenParameterSpec("secp256r1"));
-        KeyPair mine = generator.generateKeyPair();
         KeyAgreement agreement = KeyAgreement.getInstance("ECDH");
         agreement.init(mine.getPrivate());
         agreement.doPhase(peerKey, true);
@@ -197,7 +214,7 @@ final class RemoteBridge implements ScreenChannel {
         sendKey = derive(prk, "screen");
         receiveKey = derive(prk, "control");
         int digits = ByteBuffer.wrap(derive(prk,"compare")).getInt() & 0x7fffffff;
-        publicKey = Base64.getEncoder().encodeToString(mine.getPublic().getEncoded());
+        mine = null;
         peer = viewer;
         number = String.format(Locale.ROOT, "%06d", digits % 1000000);
     }
@@ -261,6 +278,8 @@ final class RemoteBridge implements ScreenChannel {
             if (socket != null) socket.close();
             previous = null;
             receiveVideo = null;
+            mine = null;
+            invite = null;
             sendKey = receiveKey = null;
             loop.shutdownNow();
         });

@@ -1,7 +1,22 @@
 export type ScreenDevice = { pin: string; name: string };
+export type ScreenInvite = { room: string; expiresAt: number; fingerprint: string };
+
+const inviteFormat = /^([A-Za-z0-9_-]{22})\.(\d{13})\.([A-Za-z0-9_-]{43})$/;
+
+export function screenInvite(value: string): ScreenInvite | null {
+  if (/^\d{8}$/.test(value)) return { room: value, expiresAt: 0, fingerprint: "" };
+  const parts = inviteFormat.exec(value);
+  if (!parts || !Number(parts[2])) return null;
+  return { room: parts[1], expiresAt: Number(parts[2]), fingerprint: parts[3] };
+}
 
 // Only accept the Android companion's remote pairing format. Never open scanned links.
 export function parseScreenQr(text: string): string | null {
+  const prefix = "ZILMIVO:SCREEN:2:";
+  if (text.startsWith(prefix)) {
+    const value = text.slice(prefix.length);
+    return screenInvite(value)?.fingerprint ? value : null;
+  }
   return /^ZILMIVO:SCREEN:1:([0-9]{8})$/.exec(text)?.[1] ?? null;
 }
 

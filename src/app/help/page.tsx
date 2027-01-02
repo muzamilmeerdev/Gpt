@@ -69,11 +69,10 @@ export default function Help() {
           <p>On the laptop or second phone, sign in to the website and open <Link href="/#connect">Connect another device</Link> from the sidebar. You can also find it under <strong>Live</strong>.</p>
           <p>On the sharing phone, open {screenName} and tap <strong>Connect screen</strong>. Pick a single app where possible. Return to {screenName} after allowing Android to share.</p>
           <p><strong>Scan QR</strong> on the website starts the viewer’s camera. Allow camera access and point it at the QR in {screenName}. The camera stops as soon as it reads the code.</p>
-          <p><strong>Enter a code</strong> if you prefer. Type the 8 digits on the website and press <strong>Connect</strong>. Both options expire after two minutes. Only share the code with the intended viewer.</p>
-          <p>Check that the session ID is the same on both devices. The viewer chooses one of three circles on the website and tells the phone owner which number they picked.</p>
+          <p>To send the QR instead, tap <strong>Share QR</strong> and choose a trusted recipient. <strong>Download QR</strong> saves the same PNG in Downloads. The viewer can select it with <strong>Upload QR</strong> on the website.</p>
+          <p>The QR is valid for two minutes from creation. Sending it keeps the same QR and expiry time. Keep the sharing phone unlocked and return to the Screen app. The viewer chooses one of three circles and tells you which number they picked.</p>
           <p>In {screenName}, tap that number to start sharing, or tap <strong>Decline</strong>. A different number cancels the request. Only accept someone you trust. Switch to the app you chose. A protected screen can appear black.</p>
-          <p>If you see the older six-digit prompt, <a href={screenApk} download>update the Screen app</a> to use number matching.</p>
-          <p>To find your own devices by name, sign in to the same account on both. Tap <strong>Show on my devices</strong> on the phone and confirm <strong>Show my phone</strong> in Chrome. Keep that tab open and select the phone under <strong>My devices</strong> on the viewer.</p>
+          <p>If Download QR or Share QR is missing, <a href={screenApk} download>update the Screen app</a> on the sharing phone.</p>
           <p><strong>Live video · P2P</strong> means a direct connection is active. If it drops, the viewer switches to a slower <strong>Preview · Relay</strong>. Try the same Wi-Fi network for smoother video. Use the full screen icon on supported browsers to enlarge the picture. This is a view-only connection without audio.</p>
         </details>
         <details open>

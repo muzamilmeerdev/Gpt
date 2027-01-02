@@ -2,14 +2,14 @@ import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import { createInterface } from "node:readline";
 import { createViewer } from "../../src/lib/remote-screen.ts";
-import { parseScreenQr } from "../../src/lib/screen-devices.ts";
+import { parseScreenQr, screenInvite } from "../../src/lib/screen-devices.ts";
 import jsQR from "jsqr";
 
 // Explicit network integration test with one synthetic payload, no device or screen access.
 const wrong = process.argv.includes("--wrong");
 const child = spawn(process.argv[2], ["-ea", "-cp", "build/bridge-test;build/screen-libs/*", "app.zilmivo.screen.RemoteTest", ...(wrong ? ["--wrong"] : [])], {stdio:["pipe","pipe","inherit"]});
 const errors = [];
-let viewer, socket, link, number, topic, nonce = 0;
+let viewer, socket, link, number, topic, invite, nonce = 0;
 let ended = false, frames = 0, choices = "", picked = false, mismatch = false;
 const send = (event, payload) => socket.send(JSON.stringify({topic,event,ref:String(++nonce),payload}));
 const broadcast = (event, payload) => send("broadcast", {type:"broadcast",event,payload});
@@ -30,7 +30,9 @@ createInterface({input:child.stdout}).on("line", async line=>{
   const pin = parseScreenQr(jsQR(pixels, width, width, {inversionAttempts:"dontInvert"})?.data ?? "");
   assert.ok(pin, "The web decoder must read the Android QR");
   console.log("Decoded Android pairing QR.");
-  topic = "realtime:zilmivo-v2-"+pin;
+  invite = screenInvite(pin);
+  assert.ok(invite.fingerprint && invite.expiresAt > Date.now());
+  topic = "realtime:zilmivo-v2-"+invite.room;
   viewer = await createViewer(topic);
   socket = new WebSocket(process.env.SUPABASE_URL.replace("https:", "wss:") + "/realtime/v1/websocket?apikey=" + process.env.SUPABASE_ANON_KEY + "&vsn=1.0.0");
   socket.onopen = () => send("phx_join",{config:{broadcast:{ack:false,self:false},presence:{enabled:false},postgres_changes:[],private:false}});
@@ -40,7 +42,7 @@ createInterface({input:child.stdout}).on("line", async line=>{
     if(p.payload.event==="hello"){
       assert.equal(p.payload.payload.numberMatch,true);
       assert.equal(p.payload.payload.to,viewer.publicKey);
-      link = await viewer.exchange(p.payload.payload.key);
+      link = await viewer.exchange(p.payload.payload.key,invite.fingerprint);
       await compare();
     }
     if(p.payload.event==="screen"){
